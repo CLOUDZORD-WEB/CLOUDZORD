@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cloudzord Play</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #38bdf8;
+      --accent-rgb: 56, 189, 248;
+      --accent-2: #818cf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #04060a;
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Full-bleed crossfade layers */
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 8s ease-out;
+      will-change: opacity, transform;
+    }
+
+    /* PS5 / Steam Big Picture Cover Tile */
+    .game-tile {
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.3s ease,
+                  opacity 0.3s ease;
+      will-change: transform;
+    }
+
+    .game-tile.focused {
+      transform: scale(1.13) translateY(-6px);
+      border-color: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 22px 50px -10px rgba(0, 0, 0, 0.85),
+                  0 0 0 2.5px rgba(255, 255, 255, 0.9),
+                  0 0 32px rgba(var(--accent-rgb), 0.55);
+      opacity: 1;
+      z-index: 10;
+    }
+
+    .game-tile:not(.focused) {
+      opacity: 0.62;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .game-tile:not(.focused):hover {
+      opacity: 0.9;
+      transform: scale(1.04) translateY(-2px);
+    }
+
+    /* Primary Console Play Pill */
+    .play-cta {
+      background: #ffffff;
+      color: #05070c;
+      box-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.75), 0 0 28px rgba(var(--accent-rgb), 0.45);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background-color 0.2s ease;
+    }
+
+    .play-cta:hover {
+      transform: scale(1.04);
+      box-shadow: 0 18px 44px -4px rgba(0, 0, 0, 0.85), 0 0 40px rgba(var(--accent-rgb), 0.75);
+    }
+
+    .play-cta:active {
+      transform: scale(0.98);
+    }
+
+    @keyframes heroReveal {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero-reveal {
+      animation: heroReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden flex flex-col justify-between">
+
+  <!-- FULL-BLEED DYNAMIC HERO BACKDROP (Dual-buffer smooth crossfade + ambient particle canvas) -->
+  <div class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+    <div id="bg-layer-a" class="bg-layer opacity-100 scale-105"></div>
+    <div id="bg-layer-b" class="bg-layer opacity-0 scale-100"></div>
+
+    <!-- Subtle ambient particle & light sweep canvas -->
+    <canvas id="ambient-canvas" class="absolute inset-0 w-full h-full opacity-55 mix-blend-screen"></canvas>
+
+    <!-- Cinematic PS5-style left & bottom vignette gradients for crisp legibility -->
+    <div class="absolute inset-0 bg-gradient-to-r from-[#04060b]/95 via-[#04060b]/55 to-transparent"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-[#04060b] via-[#04060b]/35 to-[#04060b]/65"></div>
+  </div>
+
+  <!-- MINIMAL TOP CONSOLE BAR (Only 2 clean zones) -->
+  <header class="relative z-20 w-full px-6 sm:px-10 lg:px-14 pt-5 sm:pt-7 flex items-center justify-between">
+    <!-- Left Zone: Brand Emblem + Category Tabs -->
+    <div class="flex items-center gap-6 sm:gap-9 overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-full bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+          </svg>
+        </div>
+        <span class="text-sm sm:text-base font-extrabold tracking-widest uppercase text-white/95">Cloudzord</span>
+      </div>
+
+      <!-- Clean Console Category Tabs (Navigable via Click or Q/E / LB/RB) -->
+      <nav id="category-tabs" class="flex items-center gap-5 sm:gap-7">
+        <button data-cat="All" class="cat-tab text-sm sm:text-base font-bold text-white transition cursor-pointer">All Games</button>
+        <button data-cat="Action" class="cat-tab text-sm sm:text-base font-medium text-white/45 hover:text-white/80 transition cursor-pointer">Action</button>
+        <button data-cat="Racing" class="cat-tab text-sm sm:text-base font-medium text-white/45 hover:text-white/80 transition cursor-pointer">Racing</button>
+        <button data-cat="Puzzle" class="cat-tab text-sm sm:text-base font-medium text-white/45 hover:text-white/80 transition cursor-pointer">Puzzle</button>
+      </nav>
+    </div>
+
+    <!-- Right Zone: WebGPU Status Dot + Live Clock + Native Fullscreen Toggle -->
+    <div class="flex items-center gap-4 sm:gap-5 shrink-0 pl-4">
+      <div id="gpu-indicator" title="WebGPU Hardware Status" class="flex items-center gap-2 text-xs font-medium text-white/70">
+        <span id="gpu-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        <span id="gpu-label" class="hidden sm:inline">WebGPU</span>
+      </div>
+
+      <span id="system-clock" class="text-sm sm:text-base font-semibold tracking-tight text-white/90 tabular-nums">
+        12:00 AM
+      </span>
+
+      <button id="fullscreen-btn"
+              title="Toggle Fullscreen (F)"
+              aria-label="Toggle Fullscreen"
+              class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 backdrop-blur-md flex items-center justify-center text-white/90 transition cursor-pointer">
+        <svg id="fs-icon-enter" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+        <svg id="fs-icon-exit" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MIDDLE-LEFT HERO FOCUS AREA -->
+  <main class="relative z-10 flex-1 flex items-center px-6 sm:px-10 lg:px-14">
+    <div id="hero-block" class="max-w-xl space-y-3.5 sm:space-y-4 hero-reveal">
+      <!-- Subtle Genre & Performance Pill -->
+      <div class="flex items-center gap-2.5">
+        <span id="hero-genre" class="px-2.5 py-0.5 rounded-md bg-white/15 backdrop-blur-md text-[11px] font-bold uppercase tracking-widest text-white">
+          RACING
+        </span>
+        <span id="hero-meta" class="text-xs font-medium text-white/65">
+          WebGPU • 120 FPS
+        </span>
+      </div>
+
+      <!-- Bold Game Title -->
+      <h1 id="hero-title" class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.05] drop-shadow-lg">
+        AETHER DRIFT
+      </h1>
+
+      <!-- Crisp 1–2 Line Synopsis -->
+      <p id="hero-synopsis" class="text-sm sm:text-base text-white/80 leading-relaxed line-clamp-2 max-w-lg">
+        Carve across anti-gravity orbital highways at supersonic speeds with real-time compute shader particle wakes.
+      </p>
+
+      <!-- Single Primary PLAY Action + Compact Info Trigger -->
+      <div class="pt-2 flex items-center gap-3.5">
+        <button id="play-btn"
+                class="play-cta px-8 sm:px-10 py-3.5 rounded-full font-extrabold text-sm sm:text-base tracking-wide flex items-center gap-2.5 cursor-pointer">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+          <span>PLAY</span>
+        </button>
+
+        <button id="info-btn"
+                aria-label="Game Controls"
+                title="Controls & Info (I)"
+                class="w-12 h-12 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 backdrop-blur-md flex items-center justify-center text-white/90 transition cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+            <circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+            <circle cx="18" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- BOTTOM COVER-FLOW CAROUSEL & CONSOLE BUTTON PROMPT BAR -->
+  <section class="relative z-20 w-full pb-5 sm:pb-7">
+    <!-- Horizontal Cover Tile Strip -->
+    <div id="tile-strip"
+         class="flex items-center gap-4 sm:gap-5 px-6 sm:px-10 lg:px-14 py-5 overflow-x-auto no-scrollbar scroll-smooth">
+      <!-- Tiles rendered dynamically -->
+    </div>
+
+    <!-- Ultra-Minimal Console Legend Footer -->
+    <footer class="px-6 sm:px-10 lg:px-14 pt-1 flex items-center justify-between text-xs text-white/55">
+      <div id="prompt-legend" class="flex flex-wrap items-center gap-5">
+        <span class="flex items-center gap-1.5">
+          <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-bold text-white/85">◀ ▶</kbd>
+          <span>Select</span>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <kbd class="px-2 py-0.5 rounded bg-white/10 text-[10px] font-bold text-white/85">ENTER</kbd>
+          <span>Play</span>
+        </span>
+        <span class="hidden sm:flex items-center gap-1.5">
+          <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-bold text-white/85">Q / E</kbd>
+          <span>Category</span>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-bold text-white/85">F</kbd>
+          <span>Fullscreen</span>
+        </span>
+      </div>
+
+      <div id="active-title-pill" class="hidden md:block font-semibold text-white/75 tracking-wide">
+        1 / 6
+      </div>
+    </footer>
+  </section>
+
+  <!-- COMPACT CONSOLE CONTROLS OVERLAY (Triggered only when pressing '...' or 'I') -->
+  <div id="controls-overlay" class="fixed inset-0 z-40 hidden items-center justify-center p-6 bg-black/75 backdrop-blur-lg">
+    <div class="w-full max-w-md rounded-3xl bg-[#0b0f18]/95 border border-white/15 p-6 sm:p-7 shadow-2xl space-y-5 hero-reveal">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p id="overlay-genre" class="text-[11px] font-bold uppercase tracking-widest text-sky-400">RACING</p>
+          <h2 id="overlay-title" class="text-2xl font-black text-white mt-0.5">AETHER DRIFT</h2>
+        </div>
+        <button id="close-overlay-btn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <p id="overlay-desc" class="text-sm text-white/75 leading-relaxed"></p>
+
+      <div id="overlay-controls" class="space-y-2 pt-1">
+        <!-- Control bindings injected here -->
+      </div>
+
+      <div class="pt-2 flex items-center justify-end gap-3">
+        <button id="overlay-back-btn" class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold text-white cursor-pointer">
+          Back
+        </button>
+        <button id="overlay-play-btn" class="play-cta px-7 py-2.5 rounded-full text-xs font-extrabold tracking-wide cursor-pointer">
+          PLAY NOW
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBTLE CONSOLE LAUNCH TOAST -->
+  <div id="launch-toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/15 border border-white/25 backdrop-blur-xl text-xs sm:text-sm font-semibold text-white shadow-2xl">
+    <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+    <span id="launch-toast-text">Launching...</span>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. HIGH-CONTRAST PROCEDURAL COVER ARTWORK GENERATOR (Zero text clutter)
+     * =========================================================================
+     */
+    function generateCoverArt(theme) {
+      const { bg1, bg2, primary, secondary, style } = theme;
+      let scene = '';
+
+      if (style === 'horizon') {
+        // Cyber-synth horizon & orbital sun
+        scene = `
+          <circle cx="920" cy="310" r="195" fill="url(#sunGrad)" />
+          <g stroke="${primary}" stroke-opacity="0.45" stroke-width="2">
+            <line x1="0" y1="450" x2="1600" y2="450"/>
+            <line x1="0" y1="510" x2="1600" y2="510"/>
+            <line x1="0" y1="590" x2="1600" y2="590"/>
+            <line x1="0" y1="700" x2="1600" y2="700"/>
+            <line x1="800" y1="420" x2="120" y2="900"/>
+            <line x1="800" y1="420" x2="460" y2="900"/>
+            <line x1="800" y1="420" x2="800" y2="900"/>
+            <line x1="800" y1="420" x2="1140" y2="900"/>
+            <line x1="800" y1="420" x2="1480" y2="900"/>
+          </g>
+          <polygon points="800,340 885,445 715,445" fill="${secondary}" fill-opacity="0.85"/>
+          <polygon points="800,340 885,445 800,425" fill="#ffffff" fill-opacity="0.55"/>
+        `;
+      } else if (style === 'solar') {
+        // Radiant eclipse corona & planetary rings
+        scene = `
+          <circle cx="1020" cy="380" r="240" fill="${primary}" fill-opacity="0.22"/>
+          <circle cx="1020" cy="380" r="145" fill="#05070d" stroke="${primary}" stroke-width="5"/>
+          <ellipse cx="1020" cy="380" rx="430" ry="105" transform="rotate(-19 1020 380)" fill="none" stroke="${secondary}" stroke-width="7" stroke-opacity="0.85"/>
+          <ellipse cx="1020" cy="380" rx="340" ry="82" transform="rotate(-19 1020 380)" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.5"/>
+          <circle cx="1340" cy="265" r="18" fill="#ffffff"/>
+        `;
+      } else if (style === 'monolith') {
+        // Floating brutalist geometric monoliths
+        scene = `
+          <g transform="translate(1020, 410)">
+            <polygon points="0,-240 165,-135 165,155 0,255 -165,155 -165,-135" fill="${bg2}" stroke="${primary}" stroke-width="3"/>
+            <polygon points="0,-240 165,-135 0,-30 -165,-135" fill="${primary}" fill-opacity="0.75"/>
+            <polygon points="0,-30 165,-135 165,155 0,255" fill="${secondary}" fill-opacity="0.45"/>
+            <line x1="0" y1="-30" x2="0" y2="255" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2"/>
+          </g>
+        `;
+      } else if (style === 'pulse') {
+        // Kinetic concentric wave rings
+        scene = `
+          <g transform="translate(980, 420)">
+            <circle r="320" fill="none" stroke="${primary}" stroke-opacity="0.25" stroke-width="3"/>
+            <circle r="240" fill="none" stroke="${secondary}" stroke-opacity="0.45" stroke-width="5"/>
+            <circle r="160" fill="none" stroke="${primary}" stroke-opacity="0.8" stroke-width="8"/>
+            <polygon points="0,-95 82,48 -82,48" fill="#ffffff" fill-opacity="0.9"/>
+          </g>
+        `;
+      } else if (style === 'abyss') {
+        // Oceanic bioluminescent depth arcs
+        scene = `
+          <path d="M 0 650 Q 450 480 900 620 T 1600 540 L 1600 900 L 0 900 Z" fill="${primary}" fill-opacity="0.24"/>
+          <path d="M 0 720 Q 520 560 1050 690 T 1600 630 L 1600 900 L 0 900 Z" fill="${secondary}" fill-opacity="0.32"/>
+          <circle cx="1050" cy="340" r="110" fill="${primary}" fill-opacity="0.35"/>
+          <circle cx="1050" cy="340" r="46" fill="#ffffff" fill-opacity="0.85"/>
+          <circle cx="880" cy="440" r="16" fill="${secondary}"/>
+          <circle cx="1190" cy="250" r="12" fill="${primary}"/>
+        `;
+      } else {
+        // Chrono isometric prism lattice
+        scene = `
+          <g transform="translate(1000, 420)" stroke="${primary}" stroke-width="3" fill="none">
+            <rect x="-180" y="-180" width="360" height="360" rx="28" transform="rotate(15)" stroke-opacity="0.45"/>
+            <rect x="-130" y="-130" width="260" height="260" rx="22" transform="rotate(35)" stroke="${secondary}" stroke-width="5"/>
+            <rect x="-75" y="-75" width="150" height="150" rx="16" transform="rotate(55)" fill="${primary}" fill-opacity="0.35" stroke="#ffffff"/>
+          </g>
+        `;
+      }
+
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bg1}"/>
+            <stop offset="60%" stop-color="${bg2}"/>
+            <stop offset="100%" stop-color="#04060a"/>
+          </linearGradient>
+          <radialGradient id="glow" cx="65%" cy="45%" r="55%">
+            <stop offset="0%" stop-color="${primary}" stop-opacity="0.5"/>
+            <stop offset="100%" stop-color="#04060a" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="sunGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${secondary}"/>
+            <stop offset="100%" stop-color="${primary}" stop-opacity="0.1"/>
+          </linearGradient>
+        </defs>
+        <rect width="1600" height="900" fill="url(#base)"/>
+        <rect width="1600" height="900" fill="url(#glow)"/>
+        ${scene}
+      </svg>`;
+
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    /**
+     * =========================================================================
+     * 2. FILLER CONSOLE LIBRARY (Used seamlessly if ./games.json is absent)
+     * =========================================================================
+     */
+    const FILLER_GAMES = [
+      {
+        slug: 'aether-drift',
+        title: 'AETHER DRIFT',
+        genre: 'Racing',
+        meta: 'WebGPU • 120 FPS',
+        synopsis: 'Carve across anti-gravity orbital highways at supersonic speeds with real-time compute shader particle wakes.',
+        accentColor: '#38bdf8',
+        secondaryColor: '#818cf8',
+        art: generateCoverArt({ bg1: '#061024', bg2: '#111c3d', primary: '#38bdf8', secondary: '#818cf8', style: 'horizon' }),
+        isFiller: true,
+        controls: [
+          { key: 'WASD / Arrows', action: 'Steer & Pitch' },
+          { key: 'SPACE', action: 'Mag-Drift Boost' },
+          { key: 'SHIFT', action: 'Hyperdrive Surge' }
+        ]
+      },
+      {
+        slug: 'solaris-zero',
+        title: 'SOLARIS ZERO',
+        genre: 'Action',
+        meta: 'WebGPU • Compute Swarm',
+        synopsis: 'Pilot an orbital interceptor through collapsing solar rings against 50,000 GPU-simulated drones.',
+        accentColor: '#fb923c',
+        secondaryColor: '#f43f5e',
+        art: generateCoverArt({ bg1: '#1c0912', bg2: '#2d1118', primary: '#fb923c', secondary: '#f43f5e', style: 'solar' }),
+        isFiller: true,
+        controls: [
+          { key: 'Mouse / Stick', action: 'Aim & Strafe' },
+          { key: 'Left Click / RT', action: 'Plasma Railgun' },
+          { key: 'E / RB', action: 'Solar Flare Pulse' }
+        ]
+      },
+      {
+        slug: 'monolith',
+        title: 'MONOLITH',
+        genre: 'Puzzle',
+        meta: 'WebGPU • SDF Raymarch',
+        synopsis: 'Manipulate light, gravity, and brutalist floating obelisks inside a real-time raymarched architectural dreamscape.',
+        accentColor: '#34d399',
+        secondaryColor: '#06b6d4',
+        art: generateCoverArt({ bg1: '#051714', bg2: '#0b2926', primary: '#34d399', secondary: '#06b6d4', style: 'monolith' }),
+        isFiller: true,
+        controls: [
+          { key: 'WASD', action: 'Traverse Chamber' },
+          { key: 'Left Click', action: 'Shift Monolith Phase' },
+          { key: 'R', action: 'Reset Alignment' }
+        ]
+      },
+      {
+        slug: 'kinetic-pulse',
+        title: 'KINETIC PULSE',
+        genre: 'Action',
+        meta: 'WebGPU • 120 FPS',
+        synopsis: 'Shatter geometric shockwaves in lockstep with a reactive procedural synth engine and volumetric bloom.',
+        accentColor: '#e879f9',
+        secondaryColor: '#a855f7',
+        art: generateCoverArt({ bg1: '#160824', bg2: '#27103d', primary: '#e879f9', secondary: '#a855f7', style: 'pulse' }),
+        isFiller: true,
+        controls: [
+          { key: 'Arrows / WASD', action: 'Directional Dash' },
+          { key: 'SPACE', action: 'Harmonic Burst' }
+        ]
+      },
+      {
+        slug: 'abyssal-echo',
+        title: 'ABYSSAL ECHO',
+        genre: 'Puzzle',
+        meta: 'WebGPU • Fluid Sim',
+        synopsis: 'Navigate bioluminescent ocean trenches using sonar pulses rendered via GPU Navier-Stokes fluid dynamics.',
+        accentColor: '#22d3ee',
+        secondaryColor: '#3b82f6',
+        art: generateCoverArt({ bg1: '#04121e', bg2: '#082238', primary: '#22d3ee', secondary: '#3b82f6', style: 'abyss' }),
+        isFiller: true,
+        controls: [
+          { key: 'Mouse / Stick', action: 'Glide Submersible' },
+          { key: 'SPACE', action: 'Emit Sonar Echo' }
+        ]
+      },
+      {
+        slug: 'chrono-grid',
+        title: 'CHRONO GRID',
+        genre: 'Racing',
+        meta: 'WebGPU • PBR Glass',
+        synopsis: 'Bend time across refractive glass circuits where your past lap ghosts become physical track obstacles.',
+        accentColor: '#facc15',
+        secondaryColor: '#fb7185',
+        art: generateCoverArt({ bg1: '#171206', bg2: '#291f0b', primary: '#facc15', secondary: '#fb7185', style: 'chrono' }),
+        isFiller: true,
+        controls: [
+          { key: 'WASD / Arrows', action: 'Drive' },
+          { key: 'SHIFT', action: 'Rewind 3 Seconds' }
+        ]
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. STATE & DOM ELEMENTS
+     * =========================================================================
+     */
+    const CATEGORIES = ['All', 'Action', 'Racing', 'Puzzle'];
+
+    const state = {
+      allGames: [],
+      visibleGames: [],
+      categoryIndex: 0,
+      focusedIndex: 0,
+      activeBgBuffer: 'a',
+      overlayOpen: false,
+      liveMode: false,
+      audioCtx: null
+    };
+
+    const dom = {
+      bgA: document.getElementById('bg-layer-a'),
+      bgB: document.getElementById('bg-layer-b'),
+      ambientCanvas: document.getElementById('ambient-canvas'),
+      catTabs: document.querySelectorAll('.cat-tab'),
+      gpuDot: document.getElementById('gpu-dot'),
+      gpuLabel: document.getElementById('gpu-label'),
+      clock: document.getElementById('system-clock'),
+      fullscreenBtn: document.getElementById('fullscreen-btn'),
+      fsEnter: document.getElementById('fs-icon-enter'),
+      fsExit: document.getElementById('fs-icon-exit'),
+      heroBlock: document.getElementById('hero-block'),
+      heroGenre: document.getElementById('hero-genre'),
+      heroMeta: document.getElementById('hero-meta'),
+      heroTitle: document.getElementById('hero-title'),
+      heroSynopsis: document.getElementById('hero-synopsis'),
+      playBtn: document.getElementById('play-btn'),
+      infoBtn: document.getElementById('info-btn'),
+      tileStrip: document.getElementById('tile-strip'),
+      activeTitlePill: document.getElementById('active-title-pill'),
+      promptLegend: document.getElementById('prompt-legend'),
+      overlay: document.getElementById('controls-overlay'),
+      overlayGenre: document.getElementById('overlay-genre'),
+      overlayTitle: document.getElementById('overlay-title'),
+      overlayDesc: document.getElementById('overlay-desc'),
+      overlayControls: document.getElementById('overlay-controls'),
+      closeOverlayBtn: document.getElementById('close-overlay-btn'),
+      overlayBackBtn: document.getElementById('overlay-back-btn'),
+      overlayPlayBtn: document.getElementById('overlay-play-btn'),
+      toast: document.getElementById('launch-toast'),
+      toastText: document.getElementById('launch-toast-text')
+    };
+
+    /**
+     * =========================================================================
+     * 4. SUBTLE CONSOLE UI AUDIO (Procedural Web Audio API ticks & chimes)
+     * =========================================================================
+     */
+    function playConsoleSound(type = 'move') {
+      try {
+        if (!state.audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+          state.audioCtx = new AudioContext();
+        }
+        if (state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume();
+        }
+
+        const ctx = state.audioCtx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const now = ctx.currentTime;
+
+        if (type === 'move') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.045);
+          gain.gain.setValueAtTime(0.045, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        } else if (type === 'launch') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(330, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.22);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        }
+      } catch (_) {
+        // Ignore audio restrictions if user hasn't interacted yet
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. FULLSCREEN CONTROLLER (Button + 'F' Key + Auto-Fullscreen Option)
+     * =========================================================================
+     */
+    function syncFullscreenIcons() {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      dom.fsEnter.classList.toggle('hidden', isFs);
+      dom.fsExit.classList.toggle('hidden', !isFs);
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+        } else {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+        }
+      } catch (_) {
+        // Fullscreen blocked by sandbox/iframe policy
+      }
+      syncFullscreenIcons();
+    }
+
+    document.addEventListener('fullscreenchange', syncFullscreenIcons);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenIcons);
+
+    /**
+     * =========================================================================
+     * 6. DYNAMIC SUBDIRECTORY DISCOVERY (./games.json -> ./<slug>/metadata.json)
+     * =========================================================================
+     */
+    async function loadLibrary() {
+      try {
+        const res = await fetch('./games.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('No games.json');
+        const slugs = await res.json();
+        if (!Array.isArray(slugs) || slugs.length === 0) throw new Error('Empty registry');
+
+        const loaded = await Promise.all(
+          slugs.map(async (slug, i) => {
+            try {
+              const mRes = await fetch(`./${slug}/metadata.json`, { cache: 'no-store' });
+              if (!mRes.ok) return null;
+              const m = await mRes.json();
+              const fallbackTheme = FILLER_GAMES[i % FILLER_GAMES.length];
+              return {
+                slug,
+                title: (m.title || slug).toUpperCase(),
+                genre: m.genre || 'Action',
+                meta: `${m.engine || 'WebGPU'} • ${m.targetFps || '60 FPS'}`,
+                synopsis: m.tagline || m.description || 'WebGPU interactive title on Cloudzord Play.',
+                accentColor: m.accentColor || fallbackTheme.accentColor,
+                secondaryColor: m.secondaryColor || fallbackTheme.secondaryColor,
+                art: `./${slug}/thumbnail.png`,
+                fallbackArt: fallbackTheme.art,
+                isFiller: false,
+                controls: m.controls || [{ key: 'WASD / Mouse', action: 'Play' }]
+              };
+            } catch (_) {
+              return null;
+            }
+          })
+        );
+
+        const valid = loaded.filter(Boolean);
+        if (valid.length > 0) {
+          state.allGames = valid;
+          state.liveMode = true;
+          return;
+        }
+      } catch (_) {
+        // Standalone preview mode uses rich filler library
+      }
+
+      state.allGames = FILLER_GAMES;
+      state.liveMode = false;
+    }
+
+    /**
+     * =========================================================================
+     * 7. CONSOLE RENDERING & FOCUS TRANSITIONS
+     * =========================================================================
+     */
+    function hexToRgb(hex) {
+      const c = (hex || '#38bdf8').replace('#', '');
+      if (c.length !== 6) return '56, 189, 248';
+      return `${parseInt(c.slice(0, 2), 16)}, ${parseInt(c.slice(2, 4), 16)}, ${parseInt(c.slice(4, 6), 16)}`;
+    }
+
+    function selectCategory(catIdx, playSound = true) {
+      const total = CATEGORIES.length;
+      state.categoryIndex = ((catIdx % total) + total) % total;
+      const catName = CATEGORIES[state.categoryIndex];
+
+      dom.catTabs.forEach((btn, idx) => {
+        if (idx === state.categoryIndex) {
+          btn.className = 'cat-tab text-sm sm:text-base font-bold text-white transition cursor-pointer';
+        } else {
+          btn.className = 'cat-tab text-sm sm:text-base font-medium text-white/45 hover:text-white/80 transition cursor-pointer';
+        }
+      });
+
+      const matches = catName === 'All'
+        ? [...state.allGames]
+        : state.allGames.filter((g) => g.genre.toLowerCase() === catName.toLowerCase());
+
+      state.visibleGames = matches.length > 0 ? matches : [...state.allGames];
+      state.focusedIndex = 0;
+      if (playSound) playConsoleSound('move');
+      renderTiles();
+      focusGame(0, false);
+    }
+
+    function renderTiles() {
+      dom.tileStrip.innerHTML = '';
+
+      state.visibleGames.forEach((game, idx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `game-tile relative shrink-0 w-44 sm:w-56 md:w-64 aspect-video rounded-2xl overflow-hidden border-2 bg-slate-950 text-left focus:outline-none cursor-pointer ${
+          idx === state.focusedIndex ? 'focused' : ''
+        }`;
+
+        const fallbackSrc = game.fallbackArt || game.art;
+        card.innerHTML = `
+          <img src="${game.art}"
+               alt="${game.title}"
+               onerror="this.onerror=null;this.src='${fallbackSrc}';"
+               class="w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"></div>
+          <div class="absolute bottom-2.5 left-3.5 right-3.5">
+            <p class="text-xs sm:text-sm font-extrabold tracking-wide text-white truncate drop-shadow">${game.title}</p>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          if (state.focusedIndex === idx) {
+            launchCurrentGame();
+          } else {
+            focusGame(idx, true);
+          }
+        });
+
+        dom.tileStrip.appendChild(card);
+      });
+    }
+
+    function focusGame(idx, withSound = true) {
+      const count = state.visibleGames.length;
+      if (!count) return;
+      state.focusedIndex = ((idx % count) + count) % count;
+      const game = state.visibleGames[state.focusedIndex];
+
+      if (withSound) playConsoleSound('move');
+
+      // Update dynamic accent variables
+      document.documentElement.style.setProperty('--accent', game.accentColor);
+      document.documentElement.style.setProperty('--accent-rgb', hexToRgb(game.accentColor));
+      document.documentElement.style.setProperty('--accent-2', game.secondaryColor || '#818cf8');
+
+      // Smooth crossfade full-bleed background
+      const incoming = state.activeBgBuffer === 'a' ? dom.bgB : dom.bgA;
+      const outgoing = state.activeBgBuffer === 'a' ? dom.bgA : dom.bgB;
+      incoming.style.backgroundImage = `url("${game.art}")`;
+      incoming.style.opacity = '1';
+      incoming.style.transform = 'scale(1.04)';
+      outgoing.style.opacity = '0';
+      outgoing.style.transform = 'scale(1.0)';
+      state.activeBgBuffer = state.activeBgBuffer === 'a' ? 'b' : 'a';
+
+      // Update tile focus states & smooth center scroll
+      const cards = dom.tileStrip.querySelectorAll('.game-tile');
+      cards.forEach((card, i) => {
+        card.classList.toggle('focused', i === state.focusedIndex);
+        if (i === state.focusedIndex) {
+          card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+
+      // Animate Hero text block
+      dom.heroBlock.classList.remove('hero-reveal');
+      void dom.heroBlock.offsetWidth;
+      dom.heroBlock.classList.add('hero-reveal');
+
+      dom.heroGenre.textContent = game.genre;
+      dom.heroMeta.textContent = game.meta;
+      dom.heroTitle.textContent = game.title;
+      dom.heroSynopsis.textContent = game.synopsis;
+      dom.activeTitlePill.textContent = `${state.focusedIndex + 1} / ${count}`;
+    }
+
+    /**
+     * =========================================================================
+     * 8. LAUNCHING GAMES & COMPACT CONTROLS OVERLAY
+     * =========================================================================
+     */
+    function showLaunchToast(msg) {
+      dom.toastText.textContent = msg;
+      dom.toast.classList.remove('hidden');
+      dom.toast.classList.add('flex');
+      clearTimeout(window.__toastId);
+      window.__toastId = setTimeout(() => {
+        dom.toast.classList.add('hidden');
+        dom.toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function launchCurrentGame() {
+      const game = state.visibleGames[state.focusedIndex];
+      if (!game) return;
+      playConsoleSound('launch');
+
+      const target = `./${game.slug}/index.html`;
+      if (state.liveMode && !game.isFiller) {
+        showLaunchToast(`Launching ${game.title}...`);
+        setTimeout(() => { window.location.href = target; }, 320);
+      } else {
+        showLaunchToast(`Ready to boot /play/${game.slug}/index.html`);
+      }
+    }
+
+    function openControlsOverlay() {
+      const game = state.visibleGames[state.focusedIndex];
+      if (!game) return;
+      state.overlayOpen = true;
+      playConsoleSound('move');
+
+      dom.overlayGenre.textContent = game.genre;
+      dom.overlayTitle.textContent = game.title;
+      dom.overlayDesc.textContent = game.synopsis;
+      dom.overlayControls.innerHTML = (game.controls || [])
+        .map(
+          (c) => `
+          <div class="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs">
+            <span class="text-white/75">${c.action}</span>
+            <kbd class="px-2 py-0.5 rounded bg-white/10 font-semibold text-white">${c.key}</kbd>
+          </div>
+        `
+        )
+        .join('');
+
+      dom.overlay.classList.remove('hidden');
+      dom.overlay.classList.add('flex');
+    }
+
+    function closeControlsOverlay() {
+      state.overlayOpen = false;
+      dom.overlay.classList.add('hidden');
+      dom.overlay.classList.remove('flex');
+    }
+
+    /**
+     * =========================================================================
+     * 9. AMBIENT FLOATING PARTICLES CANVAS (Subtle console depth)
+     * =========================================================================
+     */
+    function initAmbientParticles() {
+      const canvas = dom.ambientCanvas;
+      const ctx = canvas.getContext('2d');
+      let w = (canvas.width = window.innerWidth);
+      let h = (canvas.height = window.innerHeight);
+
+      window.addEventListener('resize', () => {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      });
+
+      const particles = Array.from({ length: 34 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.8 + 0.6,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: -Math.random() * 0.35 - 0.08,
+        alpha: Math.random() * 0.5 + 0.15
+      }));
+
+      function frame() {
+        ctx.clearRect(0, 0, w, h);
+        const rgb = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim() || '56, 189, 248';
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+          if (p.x < -10) p.x = w + 10;
+          if (p.x > w + 10) p.x = -10;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${rgb}, ${p.alpha})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    /**
+     * =========================================================================
+     * 10. KEYBOARD, TOUCH SWIPE & GAMEPAD API NAVIGATION
+     * =========================================================================
+     */
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (state.overlayOpen) closeControlsOverlay();
+        return;
+      }
+
+      if (state.overlayOpen) return;
+
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        focusGame(state.focusedIndex + 1, true);
+      } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        focusGame(state.focusedIndex - 1, true);
+      } else if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        selectCategory(state.categoryIndex + 1, true);
+      } else if (e.key === 'q' || e.key === 'Q') {
+        e.preventDefault();
+        selectCategory(state.categoryIndex - 1, true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        launchCurrentGame();
+      } else if (e.key === 'i' || e.key === 'I') {
+        e.preventDefault();
+        openControlsOverlay();
+      }
+    });
+
+    // Touch horizontal swipe anywhere on hero to browse games
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    document.addEventListener('touchend', (e) => {
+      if (state.overlayOpen) return;
+      const dx = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(dx) > 48) {
+        focusGame(state.focusedIndex + (dx < 0 ? 1 : -1), true);
+      }
+    }, { passive: true });
+
+    // Gamepad API Polling (Xbox / PlayStation DualSense)
+    let gpCooldown = 0;
+    let gpConnectedOnce = false;
+    function pollGamepad() {
+      if (navigator.getGamepads) {
+        const pads = navigator.getGamepads();
+        const gp = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
+        if (gp) {
+          if (!gpConnectedOnce) {
+            gpConnectedOnce = true;
+            dom.promptLegend.innerHTML = `
+              <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold text-white">D-PAD</kbd><span>Select</span></span>
+              <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-emerald-500/30 border border-emerald-400/60 text-emerald-300 text-[10px] font-bold inline-flex items-center justify-center">A</span><span>Play</span></span>
+              <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold text-white">LB / RB</kbd><span>Category</span></span>
+            `;
+          }
+
+          const now = performance.now();
+          if (now - gpCooldown > 210) {
+            const ax = gp.axes[0] || 0;
+            if (!state.overlayOpen) {
+              if (gp.buttons[15]?.pressed || ax > 0.55) {
+                focusGame(state.focusedIndex + 1, true);
+                gpCooldown = now;
+              } else if (gp.buttons[14]?.pressed || ax < -0.55) {
+                focusGame(state.focusedIndex - 1, true);
+                gpCooldown = now;
+              } else if (gp.buttons[5]?.pressed) {
+                selectCategory(state.categoryIndex + 1, true);
+                gpCooldown = now;
+              } else if (gp.buttons[4]?.pressed) {
+                selectCategory(state.categoryIndex - 1, true);
+                gpCooldown = now;
+              } else if (gp.buttons[0]?.pressed) {
+                launchCurrentGame();
+                gpCooldown = now + 260;
+              }
+            } else if (gp.buttons[1]?.pressed) {
+              closeControlsOverlay();
+              gpCooldown = now;
+            }
+          }
+        }
+      }
+      requestAnimationFrame(pollGamepad);
+    }
+
+    /**
+     * =========================================================================
+     * 11. SYSTEM CLOCK, WEBGPU CHECK & BOOT
+     * =========================================================================
+     */
+    function updateClock() {
+      const now = new Date();
+      dom.clock.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    async function checkWebGPU() {
+      try {
+        if (!('gpu' in navigator)) {
+          dom.gpuDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+          dom.gpuLabel.textContent = 'No WebGPU';
+          return;
+        }
+        const adapter = await navigator.gpu.requestAdapter();
+        dom.gpuDot.className = adapter
+          ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]'
+          : 'w-2 h-2 rounded-full bg-amber-400';
+      } catch (_) {
+        dom.gpuDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+    }
+
+    dom.catTabs.forEach((btn, idx) => {
+      btn.addEventListener('click', () => selectCategory(idx, true));
+    });
+
+    dom.fullscreenBtn.addEventListener('click', toggleFullscreen);
+    dom.playBtn.addEventListener('click', launchCurrentGame);
+    dom.infoBtn.addEventListener('click', openControlsOverlay);
+    dom.closeOverlayBtn.addEventListener('click', closeControlsOverlay);
+    dom.overlayBackBtn.addEventListener('click', closeControlsOverlay);
+    dom.overlayPlayBtn.addEventListener('click', launchCurrentGame);
+    dom.overlay.addEventListener('click', (e) => {
+      if (e.target === dom.overlay) closeControlsOverlay();
+    });
+
+    window.addEventListener('load', async () => {
+      updateClock();
+      setInterval(updateClock, 15000);
+      checkWebGPU();
+      initAmbientParticles();
+      await loadLibrary();
+      selectCategory(0, false);
+      requestAnimationFrame(pollGamepad);
+    });
+  </script>
+</body>
+</html>
