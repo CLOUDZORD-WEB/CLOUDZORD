@@ -58,6 +58,8 @@
       display: flex;
       gap: 10px;
       align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
     .hud-badge {
       padding: 8px 14px;
@@ -70,6 +72,14 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      max-width: 360px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hud-badge.error {
+      border-color: rgba(248, 113, 113, 0.7);
+      color: #fecaca;
     }
     .gold-dot {
       width: 9px;
@@ -77,6 +87,7 @@
       border-radius: 50%;
       background: #fbbf24;
       box-shadow: 0 0 10px #f59e0b;
+      flex-shrink: 0;
     }
     .hud-btn {
       padding: 8px 14px;
@@ -91,6 +102,56 @@
       transition: background 0.15s ease;
     }
     .hud-btn:hover { background: rgba(245, 158, 11, 0.22); }
+
+    /* Optional companion card using ./assets/cat-spirit-sheet.png */
+    .companion-card {
+      position: fixed;
+      left: 16px;
+      bottom: 18px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(10px);
+      font-size: 12px;
+      color: #e2e8f0;
+      transition: opacity 0.25s ease;
+    }
+    .companion-card img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .companion-card.hidden { display: none; }
+
+    /* Optional lantern decal preview in Photo Mode */
+    .decal-badge {
+      position: fixed;
+      top: 66px;
+      right: 16px;
+      z-index: 20;
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease;
+    }
+    .decal-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.92;
+    }
+    .decal-badge.hidden { display: none; }
 
     .hud-bottom {
       position: fixed;
@@ -113,24 +174,35 @@
     }
     .hud-bottom span b { color: #fbbf24; font-weight: 600; }
 
-    body.photo-mode .hud-top-right,
-    body.photo-mode .hud-bottom {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .photo-hint {
+    .photo-watermark {
       position: fixed;
       bottom: 18px;
       right: 20px;
       z-index: 25;
+      display: none;
+      align-items: center;
+      gap: 10px;
       font-size: 12px;
-      color: rgba(254, 243, 199, 0.75);
+      color: rgba(254, 243, 199, 0.85);
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      display: none;
     }
-    body.photo-mode .photo-hint { display: block; }
+    .photo-watermark img {
+      height: 44px;
+      width: auto;
+      border-radius: 8px;
+      opacity: 0.9;
+    }
+    .photo-watermark img.hidden { display: none; }
+
+    body.photo-mode .hud-top-right,
+    body.photo-mode .hud-bottom,
+    body.photo-mode .companion-card,
+    body.photo-mode .decal-badge {
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.photo-mode .photo-watermark { display: flex; }
 
     /* WebGPU Fallback */
     #fallback {
@@ -152,29 +224,33 @@
       border: 1px solid rgba(251, 191, 36, 0.3);
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
-    .fallback-card h1 {
-      font-size: 22px;
-      color: #fbbf24;
-      margin-bottom: 12px;
-    }
-    .fallback-card p {
-      font-size: 14px;
-      line-height: 1.6;
-      color: #cbd5e1;
-      margin-bottom: 20px;
-    }
+    .fallback-card h1 { font-size: 22px; color: #fbbf24; margin-bottom: 12px; }
+    .fallback-card p { font-size: 14px; line-height: 1.6; color: #cbd5e1; margin-bottom: 20px; }
   </style>
 </head>
 <body>
   <a href="../" class="cloudzord-pill">← Cloudzord</a>
 
   <div class="hud-top-right">
-    <div class="hud-badge">
+    <div class="hud-badge" id="status-badge">
       <span class="gold-dot"></span>
       <span id="status-text">Shards Restored: 0 / 7</span>
     </div>
     <button class="hud-btn" id="btn-new-bowl" title="Spawn a fresh fractured bowl">New Vessel</button>
     <button class="hud-btn" id="btn-photo" title="Toggle Photo Mode (P)">Photo Mode</button>
+    <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen (F)">Fullscreen</button>
+  </div>
+
+  <div class="decal-badge" id="decal-wrap" title="Lantern Washi Decal">
+    <img src="./assets/lantern-decal.png" alt="Lantern Decal" onerror="this.parentElement.classList.add('hidden')" />
+  </div>
+
+  <div class="companion-card" id="companion-wrap">
+    <img src="./assets/cat-spirit-sheet.png" alt="Courtyard Cat" onerror="this.parentElement.classList.add('hidden')" />
+    <div>
+      <div style="font-weight:600;color:#fef3c7;">Mochi &amp; Moss Spirits</div>
+      <div style="opacity:0.75;">Watching the rain</div>
+    </div>
   </div>
 
   <div class="hud-bottom">
@@ -185,15 +261,20 @@
     <span><b>Space</b> Pour Ladle</span>
     <span>•</span>
     <span><b>P</b> Photo Mode</span>
+    <span>•</span>
+    <span><b>F</b> Fullscreen</span>
   </div>
 
-  <div class="photo-hint">Kintsugi Courtyard • Press P or ESC to exit Photo Mode</div>
+  <div class="photo-watermark">
+    <img src="./assets/title-stamp.png" alt="Kintsugi Courtyard Stamp" onerror="this.classList.add('hidden')" />
+    <span>Kintsugi Courtyard • P / ESC to exit</span>
+  </div>
 
   <div id="fallback">
     <div class="fallback-card">
       <h1>WebGPU Unavailable</h1>
       <p>
-        <strong>Kintsugi Courtyard</strong> requires WebGPU compute and render pipelines.
+        <strong>Kintsugi Courtyard</strong> requires WebGPU rendering pipelines.
         Please open this page in a WebGPU-enabled browser (Chrome 113+, Edge 113+, or Safari 18+ with WebGPU enabled).
       </p>
       <a href="../" class="cloudzord-pill" style="position:static;">← Return to Cloudzord</a>
@@ -203,14 +284,19 @@
   <canvas id="gpu-canvas"></canvas>
 
   <script type="module">
+    function reportGpuError(msg) {
+      console.error("[WebGPU]", msg);
+      const badge = document.getElementById("status-badge");
+      const text = document.getElementById("status-text");
+      if (badge) badge.classList.add("error");
+      if (text) text.textContent = `GPU Error: ${String(msg).slice(0, 72)}`;
+    }
+
     // =========================================================================
-    // 1. PROCEDURAL WEB AUDIO ENGINE (Rain, Ceramic Clinks, Koto & Water)
+    // 1. PROCEDURAL WEB AUDIO ENGINE
     // =========================================================================
     class CozyAudioEngine {
-      constructor() {
-        this.ctx = null;
-        this.started = false;
-      }
+      constructor() { this.ctx = null; this.started = false; }
       unlock() {
         if (this.started) return;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -235,15 +321,12 @@
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
         src.loop = true;
-
         const filter = this.ctx.createBiquadFilter();
         filter.type = "bandpass";
         filter.frequency.value = 920;
         filter.Q.value = 0.55;
-
         const gain = this.ctx.createGain();
         gain.gain.value = 0.28;
-
         src.connect(filter).connect(gain).connect(this.ctx.destination);
         src.start();
       }
@@ -274,19 +357,15 @@
         const osc = this.ctx.createOscillator();
         const filter = this.ctx.createBiquadFilter();
         const gain = this.ctx.createGain();
-
         osc.type = "sawtooth";
         osc.frequency.setValueAtTime(freq, now);
         osc.frequency.exponentialRampToValueAtTime(freq * 1.01, now + 0.4);
-
         filter.type = "lowpass";
         filter.frequency.setValueAtTime(2200, now);
         filter.frequency.exponentialRampToValueAtTime(280, now + 1.5);
-
         gain.gain.setValueAtTime(0.001, now);
         gain.gain.linearRampToValueAtTime(0.15, now + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
-
         osc.connect(filter).connect(gain).connect(this.ctx.destination);
         osc.start(now);
         osc.stop(now + 2.0);
@@ -311,44 +390,28 @@
     }
 
     // =========================================================================
-    // 2. MINIMAL MATRIX MATH HELPERS
+    // 2. MATRIX MATH
     // =========================================================================
     const Mat4 = {
-      identity() {
-        const m = new Float32Array(16);
-        m[0] = m[5] = m[10] = m[15] = 1;
-        return m;
-      },
       perspective(fovRad, aspect, near, far) {
         const f = 1.0 / Math.tan(fovRad / 2);
         const nf = 1 / (near - far);
         const out = new Float32Array(16);
-        out[0] = f / aspect;
-        out[5] = f;
-        out[10] = far * nf;
-        out[11] = -1;
-        out[14] = far * near * nf;
+        out[0] = f / aspect; out[5] = f; out[10] = far * nf; out[11] = -1; out[14] = far * near * nf;
         return out;
       },
       lookAt(eye, target, up) {
         let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
         let len = Math.hypot(zx, zy, zz) || 1;
         zx /= len; zy /= len; zz /= len;
-
-        let xx = up[1] * zz - up[2] * zy;
-        let xy = up[2] * zx - up[0] * zz;
-        let xz = up[0] * zy - up[1] * zx;
+        let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
         len = Math.hypot(xx, xy, xz) || 1;
         xx /= len; xy /= len; xz /= len;
-
-        const yx = zy * xz - zz * xy;
-        const yy = zz * xx - zx * xz;
-        const yz = zx * xy - zy * xx;
-
+        const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
         const out = new Float32Array(16);
-        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
-        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
-        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[0] = xx; out[1] = yx; out[2] = zx;
+        out[4] = xy; out[5] = yy; out[6] = zy;
+        out[8] = xz; out[9] = yz; out[10] = zz;
         out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
         out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
         out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
@@ -368,37 +431,21 @@
         }
         return out;
       },
-      translationRotationScale(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+      trs(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
         const cx = Math.cos(rx), sinx = Math.sin(rx);
         const cy = Math.cos(ry), siny = Math.sin(ry);
         const cz = Math.cos(rz), sinz = Math.sin(rz);
-
         const out = new Float32Array(16);
-        out[0] = cy * cz * sx;
-        out[1] = (sinx * siny * cz + cx * sinz) * sx;
-        out[2] = (-cx * siny * cz + sinx * sinz) * sx;
-        out[3] = 0;
-
-        out[4] = -cy * sinz * sy;
-        out[5] = (-sinx * siny * sinz + cx * cz) * sy;
-        out[6] = (cx * siny * sinz + sinx * cz) * sy;
-        out[7] = 0;
-
-        out[8] = siny * sz;
-        out[9] = -sinx * cy * sz;
-        out[10] = cx * cy * sz;
-        out[11] = 0;
-
-        out[12] = tx;
-        out[13] = ty;
-        out[14] = tz;
-        out[15] = 1;
+        out[0] = cy * cz * sx; out[1] = (sinx * siny * cz + cx * sinz) * sx; out[2] = (-cx * siny * cz + sinx * sinz) * sx;
+        out[4] = -cy * sinz * sy; out[5] = (-sinx * siny * sinz + cx * cz) * sy; out[6] = (cx * siny * sinz + sinx * cz) * sy;
+        out[8] = siny * sz; out[9] = -sinx * cy * sz; out[10] = cx * cy * sz;
+        out[12] = tx; out[13] = ty; out[14] = tz; out[15] = 1;
         return out;
       }
     };
 
     // =========================================================================
-    // 3. PROCEDURAL MESH GENERATORS (Voronoi Bowl, Lantern, Stones, Moss)
+    // 3. PROCEDURAL MESH GENERATORS
     // =========================================================================
     function computeNormals(pos, idx) {
       const norm = new Float32Array(pos.length);
@@ -407,13 +454,11 @@
         const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
         const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        for (const k of [i0, i1, i2]) {
-          norm[k] += nx; norm[k + 1] += ny; norm[k + 2] += nz;
-        }
+        for (const k of [i0, i1, i2]) { norm[k] += nx; norm[k + 1] += ny; norm[k + 2] += nz; }
       }
       for (let i = 0; i < norm.length; i += 3) {
-        const len = Math.hypot(norm[i], norm[i + 1], norm[i + 2]) || 1;
-        norm[i] /= len; norm[i + 1] /= len; norm[i + 2] /= len;
+        const l = Math.hypot(norm[i], norm[i + 1], norm[i + 2]) || 1;
+        norm[i] /= l; norm[i + 1] /= l; norm[i + 2] /= l;
       }
       return norm;
     }
@@ -440,67 +485,48 @@
         const y = 0.06 + Math.random() * 0.38;
         return [Math.cos(a) * r, y, Math.sin(a) * r];
       });
-
       const classify = (x, y, z) => {
         let d1 = Infinity, d2 = Infinity, id = 0;
         for (let i = 0; i < seeds.length; i++) {
           const warp = Math.sin(x * 16 + y * 13) * 0.018 + Math.cos(z * 18) * 0.018;
           const dist = Math.hypot(x - seeds[i][0], y - seeds[i][1], z - seeds[i][2]) + warp;
-          if (dist < d1) { d2 = d1; d1 = dist; id = i; }
-          else if (dist < d2) { d2 = dist; }
+          if (dist < d1) { d2 = d1; d1 = dist; id = i; } else if (dist < d2) { d2 = dist; }
         }
         return { id, seam: d2 - d1 };
       };
-
       const ringVerts = radialSegs + 1;
       const gridPos = [], gridUV = [];
       for (let p = 0; p <= profileSteps; p++) {
         const v = p / profileSteps;
         const [r, y] = evaluateBowlProfile(v);
         for (let s = 0; s <= radialSegs; s++) {
-          const u = s / radialSegs;
-          const th = u * Math.PI * 2;
+          const u = s / radialSegs, th = u * Math.PI * 2;
           gridPos.push([Math.cos(th) * r, y, Math.sin(th) * r]);
           gridUV.push([u, v]);
         }
       }
-
-      const buckets = Array.from({ length: shardCount }, () => ({
-        verts: [], idx: [], cx: 0, cy: 0, cz: 0, count: 0
-      }));
-
+      const buckets = Array.from({ length: shardCount }, () => ({ verts: [], idx: [], count: 0 }));
       for (let p = 0; p < profileSteps; p++) {
         for (let s = 0; s < radialSegs; s++) {
-          const i0 = p * ringVerts + s, i1 = i0 + 1;
-          const i2 = (p + 1) * ringVerts + s, i3 = i2 + 1;
+          const i0 = p * ringVerts + s, i1 = i0 + 1, i2 = (p + 1) * ringVerts + s, i3 = i2 + 1;
           for (const [a, b, c] of [[i0, i2, i1], [i1, i2, i3]]) {
             const pa = gridPos[a], pb = gridPos[b], pc = gridPos[c];
-            const mx = (pa[0] + pb[0] + pc[0]) / 3;
-            const my = (pa[1] + pb[1] + pc[1]) / 3;
-            const mz = (pa[2] + pb[2] + pc[2]) / 3;
-            const { id } = classify(mx, my, mz);
-
+            const { id } = classify((pa[0] + pb[0] + pc[0]) / 3, (pa[1] + pb[1] + pc[1]) / 3, (pa[2] + pb[2] + pc[2]) / 3);
             const ux = pb[0] - pa[0], uy = pb[1] - pa[1], uz = pb[2] - pa[2];
             const vx = pc[0] - pa[0], vy = pc[1] - pa[1], vz = pc[2] - pa[2];
             let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
             const l = Math.hypot(nx, ny, nz) || 1;
             nx /= l; ny /= l; nz /= l;
-
-            const bkt = buckets[id];
-            const base = bkt.count;
+            const bkt = buckets[id], base = bkt.count;
             for (const vi of [a, b, c]) {
-              const pt = gridPos[vi], uv = gridUV[vi];
-              const { seam } = classify(pt[0], pt[1], pt[2]);
-              // Interleaved: pos(3), norm(3), uv(2), seam(1) = 9 floats
+              const pt = gridPos[vi], uv = gridUV[vi], { seam } = classify(pt[0], pt[1], pt[2]);
               bkt.verts.push(pt[0], pt[1], pt[2], nx, ny, nz, uv[0], uv[1], seam);
-              bkt.cx += pt[0]; bkt.cy += pt[1]; bkt.cz += pt[2];
               bkt.count++;
             }
             bkt.idx.push(base, base + 1, base + 2);
           }
         }
       }
-
       return buckets.filter(b => b.count > 0).map((b, idx) => {
         const angle = (idx / shardCount) * Math.PI * 2 + 0.35;
         const spread = 0.72 + (idx % 3) * 0.16;
@@ -508,11 +534,10 @@
           id: idx,
           vertexData: new Float32Array(b.verts),
           indexData: new Uint32Array(b.idx),
-          centroid: [b.cx / b.count, b.cy / b.count, b.cz / b.count],
           scatterOffset: [Math.cos(angle) * spread, 0.02, Math.sin(angle) * spread],
           scatterRot: [(Math.random() - 0.5) * 0.45, Math.random() * 1.4, (Math.random() - 0.5) * 0.45],
           restored: false,
-          progress: 0.0 // 0 = scattered, 1 = snapped & gold-filled
+          progress: 0.0
         };
       });
     }
@@ -520,11 +545,9 @@
     function generateCylinderOrLantern(height, radiusFn, radialSegs = 36, heightSegs = 36) {
       const pos = [], uvs = [], idx = [];
       for (let y = 0; y <= heightSegs; y++) {
-        const v = y / heightSegs;
-        const r = radiusFn(v);
+        const v = y / heightSegs, r = radiusFn(v);
         for (let s = 0; s <= radialSegs; s++) {
-          const u = s / radialSegs;
-          const th = u * Math.PI * 2;
+          const u = s / radialSegs, th = u * Math.PI * 2;
           pos.push(Math.cos(th) * r, v * height, Math.sin(th) * r);
           uvs.push(u, v);
         }
@@ -539,15 +562,9 @@
       const norm = computeNormals(pos, idx);
       const interleaved = new Float32Array((pos.length / 3) * 9);
       for (let i = 0; i < pos.length / 3; i++) {
-        interleaved[i * 9 + 0] = pos[i * 3 + 0];
-        interleaved[i * 9 + 1] = pos[i * 3 + 1];
-        interleaved[i * 9 + 2] = pos[i * 3 + 2];
-        interleaved[i * 9 + 3] = norm[i * 3 + 0];
-        interleaved[i * 9 + 4] = norm[i * 3 + 1];
-        interleaved[i * 9 + 5] = norm[i * 3 + 2];
-        interleaved[i * 9 + 6] = uvs[i * 2 + 0];
-        interleaved[i * 9 + 7] = uvs[i * 2 + 1];
-        interleaved[i * 9 + 8] = 1.0;
+        interleaved[i * 9 + 0] = pos[i * 3 + 0]; interleaved[i * 9 + 1] = pos[i * 3 + 1]; interleaved[i * 9 + 2] = pos[i * 3 + 2];
+        interleaved[i * 9 + 3] = norm[i * 3 + 0]; interleaved[i * 9 + 4] = norm[i * 3 + 1]; interleaved[i * 9 + 5] = norm[i * 3 + 2];
+        interleaved[i * 9 + 6] = uvs[i * 2 + 0]; interleaved[i * 9 + 7] = uvs[i * 2 + 1]; interleaved[i * 9 + 8] = 1.0;
       }
       return { vertexData: interleaved, indexData: new Uint32Array(idx) };
     }
@@ -571,30 +588,28 @@
       }
       const interleaved = new Float32Array((pos.length / 3) * 5);
       for (let i = 0; i < pos.length / 3; i++) {
-        interleaved[i * 5 + 0] = pos[i * 3 + 0];
-        interleaved[i * 5 + 1] = pos[i * 3 + 1];
-        interleaved[i * 5 + 2] = pos[i * 3 + 2];
-        interleaved[i * 5 + 3] = uvs[i * 2 + 0];
-        interleaved[i * 5 + 4] = uvs[i * 2 + 1];
+        interleaved[i * 5 + 0] = pos[i * 3 + 0]; interleaved[i * 5 + 1] = pos[i * 3 + 1]; interleaved[i * 5 + 2] = pos[i * 3 + 2];
+        interleaved[i * 5 + 3] = uvs[i * 2 + 0]; interleaved[i * 5 + 4] = uvs[i * 2 + 1];
       }
       return { vertexData: interleaved, indexData: new Uint32Array(idx) };
     }
 
     // =========================================================================
-    // 4. MAIN WEBGPU ENGINE INITIALIZATION & GAME LOOP
+    // 4. MAIN WEBGPU ENGINE
     // =========================================================================
     async function initGame() {
       if (!navigator.gpu) {
         document.getElementById("fallback").style.display = "flex";
         return;
       }
-
       const adapter = await navigator.gpu.requestAdapter();
       if (!adapter) {
         document.getElementById("fallback").style.display = "flex";
         return;
       }
       const device = await adapter.requestDevice();
+      device.addEventListener("uncapturederror", (ev) => reportGpuError(ev.error?.message || "Uncaptured GPU error"));
+
       const canvas = document.getElementById("gpu-canvas");
       const context = canvas.getContext("webgpu");
       const format = navigator.gpu.getPreferredCanvasFormat();
@@ -617,97 +632,72 @@
 
       const audio = new CozyAudioEngine();
 
-      // -----------------------------------------------------------------------
-      // COMPUTE PIPELINE 1: 2D SHALLOW-WATER RIPPLE SIMULATION (128x128)
-      // -----------------------------------------------------------------------
-      const WATER_RES = 128;
-      const waterTextures = [0, 1, 2].map(() =>
-        device.createTexture({
-          size: [WATER_RES, WATER_RES],
-          format: "r32float",
-          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
-        })
-      );
+      // Driver-safe 2D shallow-water ripple field (uploaded as rgba8unorm)
+      const W_RES = 96;
+      let hPrev = new Float32Array(W_RES * W_RES);
+      let hCurr = new Float32Array(W_RES * W_RES);
+      let hNext = new Float32Array(W_RES * W_RES);
+      const waterPixels = new Uint8Array(W_RES * W_RES * 4);
 
-      const waterSimShader = device.createShaderModule({
-        code: `
-          struct SimParams {
-            damping: f32,
-            dropX: f32,
-            dropY: f32,
-            dropStrength: f32,
-          };
-          @group(0) @binding(0) var<uniform> params: SimParams;
-          @group(0) @binding(1) var prevTex: texture_storage_2d<r32float, read>;
-          @group(0) @binding(2) var currTex: texture_storage_2d<r32float, read>;
-          @group(0) @binding(3) var nextTex: texture_storage_2d<r32float, write>;
+      const waterTexture = device.createTexture({
+        size: [W_RES, W_RES],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+      });
+      const waterSampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
 
-          @compute @workgroup_size(8, 8)
-          fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-            let dims = vec2<i32>(textureDimensions(currTex));
-            let pos = vec2<i32>(id.xy);
-            if (pos.x >= dims.x || pos.y >= dims.y) { return; }
-            if (pos.x <= 1 || pos.y <= 1 || pos.x >= dims.x - 2 || pos.y >= dims.y - 2) {
-              textureStore(nextTex, pos, vec4<f32>(0.0));
-              return;
+      let pendingDrop = { x: 0.5, y: 0.5, strength: 0.0 };
+
+      function stepWaterCPU() {
+        if (pendingDrop.strength > 0) {
+          const cx = Math.floor(pendingDrop.x * W_RES);
+          const cy = Math.floor(pendingDrop.y * W_RES);
+          for (let dy = -3; dy <= 3; dy++) {
+            for (let dx = -3; dx <= 3; dx++) {
+              const x = cx + dx, y = cy + dy;
+              if (x > 1 && x < W_RES - 2 && y > 1 && y < W_RES - 2) {
+                const dist = Math.hypot(dx, dy);
+                if (dist <= 3.2) hCurr[y * W_RES + x] -= pendingDrop.strength * (1 - dist / 3.4);
+              }
             }
-            let p = textureLoad(prevTex, pos).r;
-            let l = textureLoad(currTex, pos + vec2<i32>(-1, 0)).r;
-            let r = textureLoad(currTex, pos + vec2<i32>( 1, 0)).r;
-            let t = textureLoad(currTex, pos + vec2<i32>(0, -1)).r;
-            let b = textureLoad(currTex, pos + vec2<i32>(0,  1)).r;
-
-            var nextH = ((l + r + t + b) * 0.5 - p) * params.damping;
-            let uv = vec2<f32>(pos) / vec2<f32>(dims);
-            let d = distance(uv, vec2<f32>(params.dropX, params.dropY));
-            if (d < 0.03) {
-              nextH -= params.dropStrength * cos((d / 0.03) * 1.570796);
-            }
-            textureStore(nextTex, pos, vec4<f32>(clamp(nextH, -1.0, 1.0), 0.0, 0.0, 1.0));
           }
-        `
-      });
+          pendingDrop.strength = 0;
+        }
+        for (let y = 1; y < W_RES - 1; y++) {
+          const row = y * W_RES;
+          for (let x = 1; x < W_RES - 1; x++) {
+            const i = row + x;
+            const val = ((hCurr[i - 1] + hCurr[i + 1] + hCurr[i - W_RES] + hCurr[i + W_RES]) * 0.5 - hPrev[i]) * 0.982;
+            hNext[i] = Math.max(-1, Math.min(1, val));
+            const byte = Math.max(0, Math.min(255, Math.floor((hNext[i] * 0.5 + 0.5) * 255)));
+            const p = i * 4;
+            waterPixels[p] = byte; waterPixels[p + 1] = byte; waterPixels[p + 2] = byte; waterPixels[p + 3] = 255;
+          }
+        }
+        const tmp = hPrev; hPrev = hCurr; hCurr = hNext; hNext = tmp;
+        device.queue.writeTexture(
+          { texture: waterTexture },
+          waterPixels,
+          { bytesPerRow: W_RES * 4 },
+          [W_RES, W_RES]
+        );
+      }
 
-      const waterSimPipeline = device.createComputePipeline({
-        layout: "auto",
-        compute: { module: waterSimShader, entryPoint: "main" }
-      });
-
-      const waterSimUniformBuf = device.createBuffer({
-        size: 16,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-      });
-
-      const waterSimBindGroups = [0, 1, 2].map(step =>
-        device.createBindGroup({
-          layout: waterSimPipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: waterSimUniformBuf } },
-            { binding: 1, resource: waterTextures[step % 3].createView() },
-            { binding: 2, resource: waterTextures[(step + 1) % 3].createView() },
-            { binding: 3, resource: waterTextures[(step + 2) % 3].createView() },
-          ]
-        })
-      );
-
-      // -----------------------------------------------------------------------
-      // RENDER PIPELINE 1: COURTYARD STONE, CERAMIC SHARDS, BAMBOO & LANTERNS
-      // -----------------------------------------------------------------------
+      // Shaders
       const solidShader = device.createShaderModule({
         code: `
           struct SceneUniforms {
             viewProj: mat4x4<f32>,
             cameraPos: vec3<f32>,
             time: f32,
-            lantern0: vec4<f32>, // xyz pos, w warmth
+            lantern0: vec4<f32>,
             lantern1: vec4<f32>,
           };
           struct ObjectUniforms {
             model: mat4x4<f32>,
             baseColor: vec4<f32>,
-            params: vec4<f32>, // x: materialKind (0=stone, 1=ceramic, 2=lantern, 3=bamboo), y: repairProgress, z: highlight, w: unused
+            params: vec4<f32>,
           };
-
           @group(0) @binding(0) var<uniform> scene: SceneUniforms;
           @group(1) @binding(0) var<uniform> obj: ObjectUniforms;
 
@@ -724,7 +714,6 @@
             @location(2) uv: vec2<f32>,
             @location(3) seam: f32,
           };
-
           @vertex
           fn vs_main(in: VSIn) -> VSOut {
             let wp = obj.model * vec4<f32>(in.position, 1.0);
@@ -736,13 +725,11 @@
             out.seam = in.seam;
             return out;
           }
-
           fn hash21(p: vec2<f32>) -> f32 {
             var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
             p3 += dot(p3, p3.yzx + 33.33);
             return fract((p3.x + p3.y) * p3.z);
           }
-
           fn pointLight(worldPos: vec3<f32>, N: vec3<f32>, V: vec3<f32>, lightPos: vec3<f32>, warmth: f32, shininess: f32, specAmt: f32) -> vec3<f32> {
             let toL = lightPos - worldPos;
             let dist = length(toL);
@@ -751,17 +738,13 @@
             let diff = max(dot(N, L), 0.0);
             let H = normalize(L + V);
             let spec = pow(max(dot(N, H), 0.0), shininess) * specAmt;
-            let warmCol = vec3<f32>(1.0, 0.68, 0.28);
-            return warmCol * (diff + spec) * atten * 1.45;
+            return vec3<f32>(1.0, 0.68, 0.28) * (diff + spec) * atten * 1.45;
           }
-
           @fragment
           fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
             let N = normalize(in.normal);
             let V = normalize(scene.cameraPos - in.worldPos);
             let kind = obj.params.x;
-
-            // Paper lantern subsurface glow
             if (kind > 1.5 && kind < 2.5) {
               let rib = abs(sin(in.uv.y * 3.14159265 * 16.0));
               let ribMask = mix(0.32, 1.0, smoothstep(0.06, 0.35, rib));
@@ -769,53 +752,37 @@
               let flicker = 0.96 + 0.04 * sin(scene.time * 7.1);
               let unlit = vec3<f32>(0.24, 0.25, 0.31);
               let lit = mix(vec3<f32>(0.96, 0.42, 0.14), vec3<f32>(1.0, 0.72, 0.30), core) * 1.55 * flicker;
-              let col = mix(unlit, lit, obj.params.y) * ribMask;
-              return vec4<f32>(col, 1.0);
+              return vec4<f32>(mix(unlit, lit, obj.params.y) * ribMask, 1.0);
             }
-
             var albedo = obj.baseColor.rgb;
             var shininess = 18.0;
             var specAmt = 0.15;
-
             if (kind < 0.5) {
-              // Courtyard slate stone with subtle wet rain sheen & moss patches
               let tile = hash21(floor(in.worldPos.xz * 2.2));
               let grain = hash21(floor(in.worldPos.xz * 28.0));
               albedo = mix(vec3<f32>(0.11, 0.13, 0.17), vec3<f32>(0.16, 0.19, 0.23), tile) + (grain - 0.5) * 0.03;
-              // Wet puddle sheen near center
               let puddle = 1.0 - smoothstep(1.2, 3.6, length(in.worldPos.xz));
               shininess = mix(16.0, 72.0, puddle);
               specAmt = mix(0.18, 0.65, puddle);
             } else if (kind < 1.5) {
-              // Kintsugi ceramic shard
               let speckle = step(0.95, hash21(floor(in.uv * 220.0)));
               let glaze = mix(vec3<f32>(0.22, 0.29, 0.30), vec3<f32>(0.34, 0.42, 0.39), in.uv.y);
               let ceramic = mix(glaze, vec3<f32>(0.09, 0.08, 0.07), speckle * 0.6);
               let goldMask = (1.0 - smoothstep(0.004, 0.022, in.seam)) * obj.params.y;
-              let goldCol = vec3<f32>(0.99, 0.79, 0.25);
-              albedo = mix(ceramic, goldCol, goldMask);
+              albedo = mix(ceramic, vec3<f32>(0.99, 0.79, 0.25), goldMask);
               shininess = mix(28.0, 128.0, goldMask);
               specAmt = mix(0.3, 1.5, goldMask);
             } else {
-              // Bamboo
-              let stripe = sin(in.uv.x * 160.0) * 0.02;
-              albedo = vec3<f32>(0.24, 0.34, 0.20) + stripe;
+              albedo = vec3<f32>(0.24, 0.34, 0.20) + sin(in.uv.x * 160.0) * 0.02;
             }
-
-            // Moonlit twilight directional light + ambient
             let moonDir = normalize(vec3<f32>(-0.4, 0.85, 0.35));
-            let moonDiff = max(dot(N, moonDir), 0.0);
-            let ambient = vec3<f32>(0.09, 0.12, 0.19);
-            var lighting = ambient + vec3<f32>(0.24, 0.31, 0.46) * moonDiff;
-
+            var lighting = vec3<f32>(0.09, 0.12, 0.19) + vec3<f32>(0.24, 0.31, 0.46) * max(dot(N, moonDir), 0.0);
             lighting += pointLight(in.worldPos, N, V, scene.lantern0.xyz, scene.lantern0.w, shininess, specAmt);
             lighting += pointLight(in.worldPos, N, V, scene.lantern1.xyz, scene.lantern1.w, shininess, specAmt);
-
             var finalCol = albedo * lighting;
             if (kind > 0.5 && kind < 1.5) {
               let goldMask = (1.0 - smoothstep(0.004, 0.022, in.seam)) * obj.params.y;
               finalCol += vec3<f32>(0.98, 0.76, 0.22) * goldMask * 0.22;
-              // Soft hover/unrestored pulse cue
               finalCol += vec3<f32>(0.95, 0.75, 0.30) * obj.params.z * (0.06 + 0.05 * sin(scene.time * 3.5));
             }
             return vec4<f32>(finalCol, 1.0);
@@ -823,33 +790,6 @@
         `
       });
 
-      const solidPipeline = device.createRenderPipeline({
-        layout: "auto",
-        vertex: {
-          module: solidShader,
-          entryPoint: "vs_main",
-          buffers: [{
-            arrayStride: 36,
-            attributes: [
-              { shaderLocation: 0, offset: 0, format: "float32x3" },
-              { shaderLocation: 1, offset: 12, format: "float32x3" },
-              { shaderLocation: 2, offset: 24, format: "float32x2" },
-              { shaderLocation: 3, offset: 32, format: "float32" },
-            ]
-          }]
-        },
-        fragment: {
-          module: solidShader,
-          entryPoint: "fs_main",
-          targets: [{ format }]
-        },
-        primitive: { topology: "triangle-list", cullMode: "none" },
-        depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" }
-      });
-
-      // -----------------------------------------------------------------------
-      // RENDER PIPELINE 2: TRANSLUCENT RIPPLING WATER BASIN
-      // -----------------------------------------------------------------------
       const waterRenderShader = device.createShaderModule({
         code: `
           struct SceneUniforms {
@@ -861,95 +801,44 @@
           };
           @group(0) @binding(0) var<uniform> scene: SceneUniforms;
           @group(0) @binding(1) var heightTex: texture_2d<f32>;
+          @group(0) @binding(2) var heightSampler: sampler;
 
-          struct VSIn {
-            @location(0) pos: vec3<f32>,
-            @location(1) uv: vec2<f32>,
-          };
-          struct VSOut {
-            @builtin(position) clipPos: vec4<f32>,
-            @location(0) worldPos: vec3<f32>,
-            @location(1) uv: vec2<f32>,
-          };
+          struct VSIn { @location(0) pos: vec3<f32>, @location(1) uv: vec2<f32> };
+          struct VSOut { @builtin(position) clipPos: vec4<f32>, @location(0) worldPos: vec3<f32>, @location(1) uv: vec2<f32> };
 
           @vertex
           fn vs_water(in: VSIn) -> VSOut {
-            let dims = vec2<i32>(textureDimensions(heightTex));
-            let coord = clamp(vec2<i32>(in.uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1));
-            let h = textureLoad(heightTex, coord, 0).r;
-            var wp = in.pos + vec3<f32>(-1.35, 0.14 + h * 0.14, 1.15);
+            let h = textureSampleLevel(heightTex, heightSampler, in.uv, 0.0).r * 2.0 - 1.0;
+            let wp = in.pos + vec3<f32>(-1.35, 0.14 + h * 0.12, 1.15);
             var out: VSOut;
             out.clipPos = scene.viewProj * vec4<f32>(wp, 1.0);
             out.worldPos = wp;
             out.uv = in.uv;
             return out;
           }
-
-          fn caustics(p: vec2<f32>, t: f32) -> f32 {
-            let w1 = sin(p.x * 16.0 + t * 1.6 + cos(p.y * 13.0 - t * 1.2));
-            let w2 = cos(p.y * 18.0 - t * 1.4 + sin(p.x * 15.0 + t * 1.8));
-            return pow(clamp(1.0 - abs(w1 * w2), 0.0, 1.0), 4.0);
-          }
-
           @fragment
           fn fs_water(in: VSOut) -> @location(0) vec4<f32> {
-            let dims = vec2<i32>(textureDimensions(heightTex));
-            let c = clamp(vec2<i32>(in.uv * vec2<f32>(dims)), vec2<i32>(1), dims - vec2<i32>(2));
-            let hL = textureLoad(heightTex, c + vec2<i32>(-1, 0), 0).r;
-            let hR = textureLoad(heightTex, c + vec2<i32>( 1, 0), 0).r;
-            let hD = textureLoad(heightTex, c + vec2<i32>(0, -1), 0).r;
-            let hU = textureLoad(heightTex, c + vec2<i32>(0,  1), 0).r;
-
-            let N = normalize(vec3<f32>((hL - hR) * 8.0, 1.0, (hD - hU) * 8.0));
+            let eps = 0.012;
+            let hL = textureSampleLevel(heightTex, heightSampler, in.uv + vec2<f32>(-eps, 0.0), 0.0).r;
+            let hR = textureSampleLevel(heightTex, heightSampler, in.uv + vec2<f32>( eps, 0.0), 0.0).r;
+            let hD = textureSampleLevel(heightTex, heightSampler, in.uv + vec2<f32>(0.0, -eps), 0.0).r;
+            let hU = textureSampleLevel(heightTex, heightSampler, in.uv + vec2<f32>(0.0,  eps), 0.0).r;
+            let N = normalize(vec3<f32>((hL - hR) * 7.0, 1.0, (hD - hU) * 7.0));
             let V = normalize(scene.cameraPos - in.worldPos);
             let fresnel = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-
-            let cVal = caustics(in.uv + N.xz * 0.06, scene.time);
+            let w1 = sin(in.uv.x * 16.0 + scene.time * 1.6 + cos(in.uv.y * 13.0 - scene.time * 1.2));
+            let w2 = cos(in.uv.y * 18.0 - scene.time * 1.4 + sin(in.uv.x * 15.0 + scene.time * 1.8));
+            let cVal = pow(clamp(1.0 - abs(w1 * w2), 0.0, 1.0), 4.0);
             let deep = vec3<f32>(0.05, 0.16, 0.22) + vec3<f32>(0.25, 0.65, 0.72) * cVal * 0.45;
             let sky = vec3<f32>(0.24, 0.34, 0.50);
-
-            // Warm reflection from lanterns
             let L0 = normalize(scene.lantern0.xyz - in.worldPos);
             let H0 = normalize(L0 + V);
             let spec0 = pow(max(dot(N, H0), 0.0), 64.0) * vec3<f32>(1.0, 0.72, 0.32) * scene.lantern0.w;
-
-            let col = mix(deep, sky, fresnel * 0.72) + spec0;
-            return vec4<f32>(col, 0.86);
+            return vec4<f32>(mix(deep, sky, fresnel * 0.72) + spec0, 0.86);
           }
         `
       });
 
-      const waterPipeline = device.createRenderPipeline({
-        layout: "auto",
-        vertex: {
-          module: waterRenderShader,
-          entryPoint: "vs_water",
-          buffers: [{
-            arrayStride: 20,
-            attributes: [
-              { shaderLocation: 0, offset: 0, format: "float32x3" },
-              { shaderLocation: 1, offset: 12, format: "float32x2" },
-            ]
-          }]
-        },
-        fragment: {
-          module: waterRenderShader,
-          entryPoint: "fs_water",
-          targets: [{
-            format,
-            blend: {
-              color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
-              alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" }
-            }
-          }]
-        },
-        primitive: { topology: "triangle-list" },
-        depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" }
-      });
-
-      // -----------------------------------------------------------------------
-      // RENDER PIPELINE 3: GPU-INSTANCED BIOLUMINESCENT MOSS & FIREFLIES
-      // -----------------------------------------------------------------------
       const mossShader = device.createShaderModule({
         code: `
           struct SceneUniforms {
@@ -960,54 +849,36 @@
             lantern1: vec4<f32>,
           };
           @group(0) @binding(0) var<uniform> scene: SceneUniforms;
-
           struct VSIn {
             @location(0) localPos: vec3<f32>,
             @location(1) instPos: vec3<f32>,
-            @location(2) instMeta: vec4<f32>, // scale, rotY, phase, isFirefly
+            @location(2) instMeta: vec4<f32>,
           };
           struct VSOut {
             @builtin(position) clipPos: vec4<f32>,
             @location(0) heightFrac: f32,
             @location(1) meta: vec4<f32>,
           };
-
           @vertex
           fn vs_moss(in: VSIn) -> VSOut {
-            let scale = in.instMeta.x;
-            let rot = in.instMeta.y;
-            let phase = in.instMeta.z;
-            let isFirefly = in.instMeta.w;
-
+            let scale = in.instMeta.x; let rot = in.instMeta.y; let phase = in.instMeta.z; let isFirefly = in.instMeta.w;
             var p = in.localPos * scale;
             var worldPos = in.instPos;
-
             if (isFirefly > 0.5) {
-              // Orbiting glowing firefly
               let t = scene.time * 0.9 + phase;
-              worldPos += vec3<f32>(
-                sin(t * 1.3 + phase) * 0.55,
-                0.28 + sin(t * 2.1) * 0.22,
-                cos(t * 1.1 + phase * 1.7) * 0.55
-              );
-              // Billboard-ish expansion
+              worldPos += vec3<f32>(sin(t * 1.3 + phase) * 0.55, 0.28 + sin(t * 2.1) * 0.22, cos(t * 1.1 + phase * 1.7) * 0.55);
               p *= 1.4;
             } else {
-              // Gentle wind sway on moss blade tip
               let sway = sin(scene.time * 1.8 + phase + worldPos.x * 2.0) * 0.025 * (in.localPos.y * 10.0);
-              let c = cos(rot), s = sin(rot);
-              let rx = p.x * c - p.z * s + sway;
-              let rz = p.x * s + p.z * c;
-              p = vec3<f32>(rx, p.y, rz);
+              let c = cos(rot); let s = sin(rot);
+              p = vec3<f32>(p.x * c - p.z * s + sway, p.y, p.x * s + p.z * c);
             }
-
             var out: VSOut;
             out.clipPos = scene.viewProj * vec4<f32>(worldPos + p, 1.0);
             out.heightFrac = clamp(in.localPos.y / 0.09, 0.0, 1.0);
             out.meta = in.instMeta;
             return out;
           }
-
           @fragment
           fn fs_moss(in: VSOut) -> @location(0) vec4<f32> {
             if (in.meta.w > 0.5) {
@@ -1022,148 +893,128 @@
         `
       });
 
-      const mossPipeline = device.createRenderPipeline({
+      device.pushErrorScope("validation");
+
+      const solidPipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-          module: mossShader,
-          entryPoint: "vs_moss",
-          buffers: [
-            {
-              arrayStride: 12,
-              stepMode: "vertex",
-              attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }]
-            },
-            {
-              arrayStride: 28,
-              stepMode: "instance",
-              attributes: [
-                { shaderLocation: 1, offset: 0, format: "float32x3" },
-                { shaderLocation: 2, offset: 12, format: "float32x4" },
-              ]
-            }
-          ]
+          module: solidShader, entryPoint: "vs_main",
+          buffers: [{ arrayStride: 36, attributes: [
+            { shaderLocation: 0, offset: 0, format: "float32x3" },
+            { shaderLocation: 1, offset: 12, format: "float32x3" },
+            { shaderLocation: 2, offset: 24, format: "float32x2" },
+            { shaderLocation: 3, offset: 32, format: "float32" },
+          ]}]
         },
-        fragment: {
-          module: mossShader,
-          entryPoint: "fs_moss",
-          targets: [{ format }]
-        },
+        fragment: { module: solidShader, entryPoint: "fs_main", targets: [{ format }] },
         primitive: { topology: "triangle-list", cullMode: "none" },
         depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" }
       });
 
-      // -----------------------------------------------------------------------
-      // CREATE GPU BUFFERS FOR ALL PROCEDURAL ASSETS
-      // -----------------------------------------------------------------------
+      const waterPipeline = device.createRenderPipeline({
+        layout: "auto",
+        vertex: {
+          module: waterRenderShader, entryPoint: "vs_water",
+          buffers: [{ arrayStride: 20, attributes: [
+            { shaderLocation: 0, offset: 0, format: "float32x3" },
+            { shaderLocation: 1, offset: 12, format: "float32x2" },
+          ]}]
+        },
+        fragment: {
+          module: waterRenderShader, entryPoint: "fs_water",
+          targets: [{ format, blend: {
+            color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
+            alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" }
+          }}]
+        },
+        primitive: { topology: "triangle-list" },
+        depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" }
+      });
+
+      const mossPipeline = device.createRenderPipeline({
+        layout: "auto",
+        vertex: {
+          module: mossShader, entryPoint: "vs_moss",
+          buffers: [
+            { arrayStride: 12, stepMode: "vertex", attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] },
+            { arrayStride: 28, stepMode: "instance", attributes: [
+              { shaderLocation: 1, offset: 0, format: "float32x3" },
+              { shaderLocation: 2, offset: 12, format: "float32x4" },
+            ]}
+          ]
+        },
+        fragment: { module: mossShader, entryPoint: "fs_moss", targets: [{ format }] },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+        depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" }
+      });
+
+      const valErr = await device.popErrorScope();
+      if (valErr) { reportGpuError(valErr.message); return; }
+
       function createMeshBuffers(mesh) {
-        const vb = device.createBuffer({
-          size: mesh.vertexData.byteLength,
-          usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
-        });
+        const vb = device.createBuffer({ size: mesh.vertexData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
         device.queue.writeBuffer(vb, 0, mesh.vertexData);
-        const ib = device.createBuffer({
-          size: mesh.indexData.byteLength,
-          usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST
-        });
+        const ib = device.createBuffer({ size: mesh.indexData.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
         device.queue.writeBuffer(ib, 0, mesh.indexData);
         return { vb, ib, count: mesh.indexData.length };
       }
 
-      const sceneUniformBuf = device.createBuffer({
-        size: 112, // mat4 (64) + vec4 (16) + vec4 (16) + vec4 (16)
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+      const sceneUniformBuf = device.createBuffer({ size: 112, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const sceneBindGroupSolid = device.createBindGroup({ layout: solidPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: sceneUniformBuf } }] });
+      const sceneBindGroupMoss = device.createBindGroup({ layout: mossPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: sceneUniformBuf } }] });
+      const waterBindGroup = device.createBindGroup({
+        layout: waterPipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: sceneUniformBuf } },
+          { binding: 1, resource: waterTexture.createView() },
+          { binding: 2, resource: waterSampler },
+        ]
       });
-
-      const sceneBindGroupSolid = device.createBindGroup({
-        layout: solidPipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: sceneUniformBuf } }]
-      });
-
-      const sceneBindGroupMoss = device.createBindGroup({
-        layout: mossPipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: sceneUniformBuf } }]
-      });
-
-      const waterRenderBindGroups = [0, 1, 2].map(step =>
-        device.createBindGroup({
-          layout: waterPipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: sceneUniformBuf } },
-            { binding: 1, resource: waterTextures[(step + 2) % 3].createView() },
-          ]
-        })
-      );
 
       function createObjectUniform() {
-        const buf = device.createBuffer({
-          size: 96, // mat4 (64) + vec4 (16) + vec4 (16)
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-        });
-        const bg = device.createBindGroup({
-          layout: solidPipeline.getBindGroupLayout(1),
-          entries: [{ binding: 0, resource: { buffer: buf } }]
-        });
+        const buf = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        const bg = device.createBindGroup({ layout: solidPipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: buf } }] });
         return { buf, bg };
       }
 
-      // Courtyard Stone Floor
-      const floorMesh = generateCylinderOrLantern(0.22, (v) => (v < 0.1 || v > 0.9 ? 3.5 : 3.65), 48, 6);
-      const floorGeo = createMeshBuffers(floorMesh);
+      const floorGeo = createMeshBuffers(generateCylinderOrLantern(0.22, v => (v < 0.1 || v > 0.9 ? 3.5 : 3.65), 48, 6));
       const floorObj = createObjectUniform();
-
-      // Stone Water Basin Rim + Water Plane
-      const basinMesh = generateCylinderOrLantern(0.24, (v) => (v < 0.85 ? 0.92 : 0.78), 40, 8);
-      const basinGeo = createMeshBuffers(basinMesh);
+      const basinGeo = createMeshBuffers(generateCylinderOrLantern(0.24, v => (v < 0.85 ? 0.92 : 0.78), 40, 8));
       const basinObj = createObjectUniform();
 
-      const waterPlaneData = generateGridPlane(1.48, 48);
-      const waterVB = device.createBuffer({
-        size: waterPlaneData.vertexData.byteLength,
-        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
-      });
-      device.queue.writeBuffer(waterVB, 0, waterPlaneData.vertexData);
-      const waterIB = device.createBuffer({
-        size: waterPlaneData.indexData.byteLength,
-        usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST
-      });
-      device.queue.writeBuffer(waterIB, 0, waterPlaneData.indexData);
+      const waterPlane = generateGridPlane(1.48, 48);
+      const waterVB = device.createBuffer({ size: waterPlane.vertexData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(waterVB, 0, waterPlane.vertexData);
+      const waterIB = device.createBuffer({ size: waterPlane.indexData.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(waterIB, 0, waterPlane.indexData);
 
-      // Two Chochin Paper Lanterns + Bamboo Posts
-      const lanternMesh = generateCylinderOrLantern(0.46, (v) => {
+      const lanternGeo = createMeshBuffers(generateCylinderOrLantern(0.46, v => {
         const env = Math.sin(v * Math.PI);
         return Math.max(0.02, 0.21 * Math.pow(env, 0.55) + Math.sin(v * Math.PI * 16) * 0.016 * env);
-      }, 36, 36);
-      const lanternGeo = createMeshBuffers(lanternMesh);
-
-      const bambooMesh = generateCylinderOrLantern(1.45, (v) => {
+      }, 36, 36));
+      const bambooGeo = createMeshBuffers(generateCylinderOrLantern(1.45, v => {
         const seg = (v * 5) % 1;
         return 0.032 * (1 + Math.exp(-Math.pow((seg - 0.03) / 0.025, 2)) * 0.12);
-      }, 20, 30);
-      const bambooGeo = createMeshBuffers(bambooMesh);
+      }, 20, 30));
 
       const lanterns = [
         { pos: [-1.85, 0.92, -1.45], postPos: [-1.98, 0.0, -1.55], warmth: 1.0, targetWarmth: 1.0, obj: createObjectUniform(), postObj: createObjectUniform() },
         { pos: [1.95, 0.85, -1.15], postPos: [2.08, 0.0, -1.25], warmth: 0.25, targetWarmth: 1.0, obj: createObjectUniform(), postObj: createObjectUniform() },
       ];
 
-      // Kintsugi Ceramic Shards
       let shards = [];
+      function updateHud() {
+        const done = shards.filter(s => s.restored).length;
+        document.getElementById("status-text").textContent =
+          done === shards.length ? `Vessel Complete! (${done}/${shards.length} Gold Seams)` : `Shards Restored: ${done} / ${shards.length}`;
+      }
       function rebuildBowl() {
-        shards = generateKintsugiShards(7).map(s => ({
-          ...s,
-          geo: createMeshBuffers(s),
-          obj: createObjectUniform()
-        }));
+        shards = generateKintsugiShards(7).map(s => ({ ...s, geo: createMeshBuffers(s), obj: createObjectUniform() }));
         updateHud();
       }
       rebuildBowl();
 
-      // GPU-Instanced Moss Blades + Fireflies (12,000 instances)
-      const bladeVerts = new Float32Array([
-        -0.012, 0.0, 0.0,   0.012, 0.0, 0.0,
-        -0.008, 0.045, 0.005, 0.008, 0.045, 0.005,
-         0.0,   0.09, 0.016
-      ]);
+      const bladeVerts = new Float32Array([-0.012, 0, 0, 0.012, 0, 0, -0.008, 0.045, 0.005, 0.008, 0.045, 0.005, 0, 0.09, 0.016]);
       const bladeIdx = new Uint16Array([0, 1, 2, 1, 3, 2, 2, 3, 4]);
       const mossVB = device.createBuffer({ size: bladeVerts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       device.queue.writeBuffer(mossVB, 0, bladeVerts);
@@ -1176,32 +1027,22 @@
         const isFirefly = i >= INSTANCE_COUNT - 140 ? 1.0 : 0.0;
         let x, y, z;
         if (isFirefly > 0.5) {
-          const a = Math.random() * Math.PI * 2;
-          const r = 0.5 + Math.random() * 2.8;
-          x = Math.cos(a) * r;
-          y = 0.35 + Math.random() * 1.1;
-          z = Math.sin(a) * r;
+          const a = Math.random() * Math.PI * 2, r = 0.5 + Math.random() * 2.8;
+          x = Math.cos(a) * r; y = 0.35 + Math.random() * 1.1; z = Math.sin(a) * r;
         } else {
-          // Clump around stones, avoiding center pedestal & water basin
           let attempts = 0;
           do {
             const cluster = (i % 43) * 2.39996;
             const cDist = 0.95 + Math.sqrt((i % 43) / 43) * 2.35;
-            const jR = (Math.random() - 0.5) * 0.65;
-            const jA = Math.random() * Math.PI * 2;
+            const jR = (Math.random() - 0.5) * 0.65, jA = Math.random() * Math.PI * 2;
             x = Math.cos(cluster) * cDist + Math.cos(jA) * jR;
             z = Math.sin(cluster) * cDist + Math.sin(jA) * jR;
             attempts++;
-          } while (
-            attempts < 8 &&
-            (Math.hypot(x, z) < 0.85 || Math.hypot(x + 1.35, z - 1.15) < 0.98)
-          );
+          } while (attempts < 8 && (Math.hypot(x, z) < 0.85 || Math.hypot(x + 1.35, z - 1.15) < 0.98));
           y = 0.21;
         }
         const o = i * 7;
-        instData[o + 0] = x;
-        instData[o + 1] = y;
-        instData[o + 2] = z;
+        instData[o] = x; instData[o + 1] = y; instData[o + 2] = z;
         instData[o + 3] = isFirefly > 0.5 ? 0.5 : (0.65 + Math.random() * 0.9);
         instData[o + 4] = Math.random() * Math.PI * 2;
         instData[o + 5] = Math.random() * Math.PI * 2;
@@ -1210,30 +1051,17 @@
       const mossInstBuf = device.createBuffer({ size: instData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       device.queue.writeBuffer(mossInstBuf, 0, instData);
 
-      // -----------------------------------------------------------------------
-      // INTERACTION: CAMERA ORBIT, CLICK SHARDS / WATER / LANTERNS, PHOTO MODE
-      // -----------------------------------------------------------------------
-      let camYaw = 0.68;
-      let camPitch = 0.64;
-      let camDist = 5.4;
-      let dragging = false;
-      let dragMoved = false;
-      let lastX = 0, lastY = 0;
+      // Controls & Fullscreen
+      let camYaw = 0.68, camPitch = 0.64, camDist = 5.4;
+      let dragging = false, dragMoved = false, lastX = 0, lastY = 0;
       const keys = new Set();
 
-      let pendingDrop = { x: 0.5, y: 0.5, strength: 0.0 };
-
-      function updateHud() {
-        const done = shards.filter(s => s.restored).length;
-        const el = document.getElementById("status-text");
-        el.textContent = done === shards.length
-          ? `Vessel Complete! (${done}/${shards.length} Gold Seams)`
-          : `Shards Restored: ${done} / ${shards.length}`;
-      }
-
-      function triggerRipple(uvX = 0.5, uvY = 0.5, strength = 0.35) {
-        pendingDrop = { x: uvX, y: uvY, strength };
-        audio.playWaterDrop();
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
       }
 
       function restoreNextShard() {
@@ -1242,85 +1070,49 @@
         target.restored = true;
         const doneCount = shards.filter(s => s.restored).length;
         audio.playCeramicClink(0.92 + doneCount * 0.04);
-        if (doneCount === shards.length) {
-          setTimeout(() => audio.playKotoChime(0), 160);
-          setTimeout(() => audio.playKotoChime(3), 340);
-          setTimeout(() => audio.playKotoChime(5), 520);
-        } else {
-          audio.playKotoChime(doneCount);
-        }
+        audio.playKotoChime(doneCount === shards.length ? 0 : doneCount);
         updateHud();
         return true;
       }
 
-      canvas.addEventListener("pointerdown", (e) => {
-        audio.unlock();
-        dragging = true;
-        dragMoved = false;
-        lastX = e.clientX;
-        lastY = e.clientY;
-      });
-
+      canvas.addEventListener("pointerdown", (e) => { audio.unlock(); dragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; });
       window.addEventListener("pointermove", (e) => {
         if (!dragging) return;
-        const dx = e.clientX - lastX;
-        const dy = e.clientY - lastY;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
         if (Math.hypot(dx, dy) > 4) dragMoved = true;
         camYaw -= dx * 0.0065;
         camPitch = Math.max(0.24, Math.min(1.32, camPitch + dy * 0.0065));
-        lastX = e.clientX;
-        lastY = e.clientY;
+        lastX = e.clientX; lastY = e.clientY;
       });
-
       window.addEventListener("pointerup", (e) => {
         if (!dragging) return;
         dragging = false;
         if (dragMoved) return;
-
-        // Raycast onto courtyard plane (y = 0.22) for intuitive click interaction
         const rect = canvas.getBoundingClientRect();
         const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         const ndcY = 1 - ((e.clientY - rect.top) / rect.height) * 2;
-
-        const eye = [
-          Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-          Math.sin(camPitch) * camDist,
-          Math.cos(camYaw) * Math.cos(camPitch) * camDist
-        ];
-        const target = [0, 0.25, 0];
-        const view = Mat4.lookAt(eye, target, [0, 1, 0]);
-        const proj = Mat4.perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 50);
-
-        // Approximate ground intersection using camera basis
-        const forward = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
-        const fLen = Math.hypot(...forward);
+        const eye = [Math.sin(camYaw) * Math.cos(camPitch) * camDist, Math.sin(camPitch) * camDist, Math.cos(camYaw) * Math.cos(camPitch) * camDist];
+        const view = Mat4.lookAt(eye, [0, 0.25, 0], [0, 1, 0]);
+        const forward = [-eye[0], 0.25 - eye[1], -eye[2]];
+        const fLen = Math.hypot(...forward) || 1;
         forward[0] /= fLen; forward[1] /= fLen; forward[2] /= fLen;
-        const right = [view[0], view[4], view[8]];
-        const up = [view[1], view[5], view[9]];
-        const tanHalfFov = Math.tan(Math.PI / 8);
-        const aspect = canvas.width / canvas.height;
-
+        const right = [view[0], view[4], view[8]], up = [view[1], view[5], view[9]];
+        const tanHalf = Math.tan(Math.PI / 8), aspect = canvas.width / canvas.height;
         const rayDir = [
-          forward[0] + right[0] * ndcX * tanHalfFov * aspect + up[0] * ndcY * tanHalfFov,
-          forward[1] + right[1] * ndcX * tanHalfFov * aspect + up[1] * ndcY * tanHalfFov,
-          forward[2] + right[2] * ndcX * tanHalfFov * aspect + up[2] * ndcY * tanHalfFov,
+          forward[0] + right[0] * ndcX * tanHalf * aspect + up[0] * ndcY * tanHalf,
+          forward[1] + right[1] * ndcX * tanHalf * aspect + up[1] * ndcY * tanHalf,
+          forward[2] + right[2] * ndcX * tanHalf * aspect + up[2] * ndcY * tanHalf,
         ];
         if (Math.abs(rayDir[1]) > 0.001) {
           const t = (0.24 - eye[1]) / rayDir[1];
           if (t > 0) {
-            const hx = eye[0] + rayDir[0] * t;
-            const hz = eye[2] + rayDir[2] * t;
-
-            // 1. Check water basin click (-1.35, 1.15)
+            const hx = eye[0] + rayDir[0] * t, hz = eye[2] + rayDir[2] * t;
             const dxW = hx + 1.35, dzW = hz - 1.15;
             if (Math.hypot(dxW, dzW) < 0.88) {
-              const u = Math.max(0.08, Math.min(0.92, dxW / 1.48 + 0.5));
-              const v = Math.max(0.08, Math.min(0.92, dzW / 1.48 + 0.5));
-              triggerRipple(u, v, 0.48);
+              pendingDrop = { x: Math.max(0.08, Math.min(0.92, dxW / 1.48 + 0.5)), y: Math.max(0.08, Math.min(0.92, dzW / 1.48 + 0.5)), strength: 0.48 };
+              audio.playWaterDrop();
               return;
             }
-
-            // 2. Check lanterns click
             for (const l of lanterns) {
               if (Math.hypot(hx - l.pos[0], hz - l.pos[2]) < 0.65) {
                 l.targetWarmth = l.targetWarmth > 0.5 ? 0.05 : 1.0;
@@ -1328,97 +1120,53 @@
                 return;
               }
             }
-
-            // 3. Check central bowl / scattered shards click
             if (Math.hypot(hx, hz) < 1.35) {
-              if (!restoreNextShard()) {
-                audio.playCeramicClink(1.15);
-              }
+              if (!restoreNextShard()) audio.playCeramicClink(1.15);
               return;
             }
           }
         }
-        // Fallback: gently restore a shard or drop a rain ripple
         if (!restoreNextShard()) {
-          triggerRipple(0.3 + Math.random() * 0.4, 0.3 + Math.random() * 0.4, 0.3);
+          pendingDrop = { x: 0.3 + Math.random() * 0.4, y: 0.3 + Math.random() * 0.4, strength: 0.3 };
+          audio.playWaterDrop();
         }
       });
-
-      canvas.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        camDist = Math.max(3.0, Math.min(9.5, camDist + e.deltaY * 0.004));
-      }, { passive: false });
-
+      canvas.addEventListener("wheel", (e) => { e.preventDefault(); camDist = Math.max(3.0, Math.min(9.5, camDist + e.deltaY * 0.004)); }, { passive: false });
       window.addEventListener("keydown", (e) => {
         keys.add(e.code);
-        if (e.code === "Space") {
-          e.preventDefault();
-          triggerRipple(0.35 + Math.random() * 0.3, 0.35 + Math.random() * 0.3, 0.52);
-          audio.playKotoChime();
-        } else if (e.code === "KeyP" || e.code === "Escape") {
-          document.body.classList.toggle("photo-mode");
-        }
+        if (e.code === "Space") { e.preventDefault(); pendingDrop = { x: 0.5, y: 0.5, strength: 0.55 }; audio.playWaterDrop(); audio.playKotoChime(); }
+        else if (e.code === "KeyP" || e.code === "Escape") document.body.classList.toggle("photo-mode");
+        else if (e.code === "KeyF") toggleFullscreen();
       });
       window.addEventListener("keyup", (e) => keys.delete(e.code));
+      document.getElementById("btn-new-bowl").addEventListener("click", () => { audio.playCeramicClink(0.82); rebuildBowl(); });
+      document.getElementById("btn-photo").addEventListener("click", () => document.body.classList.toggle("photo-mode"));
+      document.getElementById("btn-fullscreen").addEventListener("click", toggleFullscreen);
 
-      document.getElementById("btn-new-bowl").addEventListener("click", () => {
-        audio.playCeramicClink(0.82);
-        rebuildBowl();
-      });
-      document.getElementById("btn-photo").addEventListener("click", () => {
-        document.body.classList.toggle("photo-mode");
-      });
-
-      // -----------------------------------------------------------------------
-      // FRAME LOOP
-      // -----------------------------------------------------------------------
-      let simStep = 0;
-      let lastTime = performance.now();
-      let rainTimer = 0;
-
+      let lastTime = performance.now(), rainTimer = 0;
       function frame(now) {
         const dt = Math.min(0.05, (now - lastTime) * 0.001);
         lastTime = now;
         const time = now * 0.001;
 
-        // Keyboard orbit
         if (keys.has("KeyA") || keys.has("ArrowLeft")) camYaw -= dt * 1.1;
         if (keys.has("KeyD") || keys.has("ArrowRight")) camYaw += dt * 1.1;
         if (keys.has("KeyW") || keys.has("ArrowUp")) camPitch = Math.min(1.32, camPitch + dt * 0.9);
         if (keys.has("KeyS") || keys.has("ArrowDown")) camPitch = Math.max(0.24, camPitch - dt * 0.9);
 
-        // Ambient gentle raindrops into water basin
         rainTimer += dt;
         if (rainTimer > 0.85 && pendingDrop.strength === 0) {
           rainTimer = 0;
-          pendingDrop = {
-            x: 0.15 + Math.random() * 0.7,
-            y: 0.15 + Math.random() * 0.7,
-            strength: 0.14
-          };
+          pendingDrop = { x: 0.15 + Math.random() * 0.7, y: 0.15 + Math.random() * 0.7, strength: 0.16 };
         }
+        stepWaterCPU();
 
-        // Write water compute uniforms
-        device.queue.writeBuffer(
-          waterSimUniformBuf,
-          0,
-          new Float32Array([0.985, pendingDrop.x, pendingDrop.y, pendingDrop.strength])
-        );
-        pendingDrop.strength = 0.0;
-
-        // Camera & scene uniforms
-        const eye = [
-          Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-          Math.sin(camPitch) * camDist,
-          Math.cos(camYaw) * Math.cos(camPitch) * camDist
-        ];
+        const eye = [Math.sin(camYaw) * Math.cos(camPitch) * camDist, Math.sin(camPitch) * camDist, Math.cos(camYaw) * Math.cos(camPitch) * camDist];
         const view = Mat4.lookAt(eye, [0, 0.25, 0], [0, 1, 0]);
         const proj = Mat4.perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 50);
         const viewProj = Mat4.multiply(proj, view);
 
-        for (const l of lanterns) {
-          l.warmth += (l.targetWarmth - l.warmth) * Math.min(1, dt * 4.5);
-        }
+        for (const l of lanterns) l.warmth += (l.targetWarmth - l.warmth) * Math.min(1, dt * 4.5);
 
         const sceneBufData = new Float32Array(28);
         sceneBufData.set(viewProj, 0);
@@ -1427,102 +1175,47 @@
         sceneBufData.set([lanterns[1].pos[0], lanterns[1].pos[1] + 0.22, lanterns[1].pos[2], lanterns[1].warmth], 24);
         device.queue.writeBuffer(sceneUniformBuf, 0, sceneBufData);
 
-        // Update object transforms
         const writeObj = (obj, model, color, params) => {
           const arr = new Float32Array(24);
-          arr.set(model, 0);
-          arr.set(color, 16);
-          arr.set(params, 20);
+          arr.set(model, 0); arr.set(color, 16); arr.set(params, 20);
           device.queue.writeBuffer(obj.buf, 0, arr);
         };
 
-        writeObj(floorObj, Mat4.translationRotationScale(0, 0, 0, 0, 0, 0, 1, 1, 1), [0.14, 0.16, 0.2, 1], [0, 0, 0, 0]);
-        writeObj(basinObj, Mat4.translationRotationScale(-1.35, 0.08, 1.15, 0, 0, 0, 1, 1, 1), [0.18, 0.21, 0.24, 1], [0, 0, 0, 0]);
+        writeObj(floorObj, Mat4.trs(0, 0, 0, 0, 0, 0, 1, 1, 1), [0.14, 0.16, 0.2, 1], [0, 0, 0, 0]);
+        writeObj(basinObj, Mat4.trs(-1.35, 0.08, 1.15, 0, 0, 0, 1, 1, 1), [0.18, 0.21, 0.24, 1], [0, 0, 0, 0]);
 
         for (const l of lanterns) {
           const sway = Math.sin(time * 1.4 + l.pos[0]) * 0.04;
-          writeObj(
-            l.obj,
-            Mat4.translationRotationScale(l.pos[0], l.pos[1], l.pos[2], sway, 0, sway * 0.7, 1, 1, 1),
-            [1, 0.8, 0.5, 1],
-            [2, l.warmth, 0, 0]
-          );
-          writeObj(
-            l.postObj,
-            Mat4.translationRotationScale(l.postPos[0], l.postPos[1], l.postPos[2], 0, 0, 0, 1, 1, 1),
-            [0.24, 0.34, 0.2, 1],
-            [3, 0, 0, 0]
-          );
+          writeObj(l.obj, Mat4.trs(l.pos[0], l.pos[1], l.pos[2], sway, 0, sway * 0.7, 1, 1, 1), [1, 0.8, 0.5, 1], [2, l.warmth, 0, 0]);
+          writeObj(l.postObj, Mat4.trs(l.postPos[0], l.postPos[1], l.postPos[2], 0, 0, 0, 1, 1, 1), [0.24, 0.34, 0.2, 1], [3, 0, 0, 0]);
         }
 
         for (const s of shards) {
           const targetP = s.restored ? 1.0 : 0.0;
           s.progress += (targetP - s.progress) * Math.min(1, dt * 6.5);
           const inv = 1.0 - s.progress;
-          const hoverY = Math.sin(time * 2.2 + s.id) * 0.015 * inv;
-          const tx = s.scatterOffset[0] * inv;
-          const ty = 0.22 + s.scatterOffset[1] * inv + hoverY;
-          const tz = s.scatterOffset[2] * inv;
-          const rx = s.scatterRot[0] * inv;
-          const ry = s.scatterRot[1] * inv;
-          const rz = s.scatterRot[2] * inv;
-
           writeObj(
             s.obj,
-            Mat4.translationRotationScale(tx, ty, tz, rx, ry, rz, 1, 1, 1),
+            Mat4.trs(s.scatterOffset[0] * inv, 0.22 + Math.sin(time * 2.2 + s.id) * 0.015 * inv, s.scatterOffset[2] * inv, s.scatterRot[0] * inv, s.scatterRot[1] * inv, s.scatterRot[2] * inv, 1, 1, 1),
             [0.28, 0.35, 0.33, 1],
             [1, s.progress, s.restored ? 0.0 : 1.0, 0]
           );
         }
 
-        // Encode Compute + Render passes
         const encoder = device.createCommandEncoder();
-
-        // 1. Compute water ripples
-        const cPass = encoder.beginComputePass();
-        cPass.setPipeline(waterSimPipeline);
-        cPass.setBindGroup(0, waterSimBindGroups[simStep % 3]);
-        cPass.dispatchWorkgroups(WATER_RES / 8, WATER_RES / 8);
-        cPass.end();
-
-        // 2. Render scene
         const rPass = encoder.beginRenderPass({
-          colorAttachments: [{
-            view: context.getCurrentTexture().createView(),
-            clearValue: { r: 0.035, g: 0.05, b: 0.09, a: 1.0 },
-            loadOp: "clear",
-            storeOp: "store"
-          }],
-          depthStencilAttachment: {
-            view: depthTexture.createView(),
-            depthClearValue: 1.0,
-            depthLoadOp: "clear",
-            depthStoreOp: "store"
-          }
+          colorAttachments: [{ view: context.getCurrentTexture().createView(), clearValue: { r: 0.035, g: 0.05, b: 0.09, a: 1.0 }, loadOp: "clear", storeOp: "store" }],
+          depthStencilAttachment: { view: depthTexture.createView(), depthClearValue: 1.0, depthLoadOp: "clear", depthStoreOp: "store" }
         });
 
-        // Draw courtyard stone, basin, lanterns, bamboo, and ceramic shards
         rPass.setPipeline(solidPipeline);
         rPass.setBindGroup(0, sceneBindGroupSolid);
-
-        const drawSolid = (geo, obj) => {
-          rPass.setBindGroup(1, obj.bg);
-          rPass.setVertexBuffer(0, geo.vb);
-          rPass.setIndexBuffer(geo.ib, "uint32");
-          rPass.drawIndexed(geo.count);
-        };
-
+        const drawSolid = (geo, obj) => { rPass.setBindGroup(1, obj.bg); rPass.setVertexBuffer(0, geo.vb); rPass.setIndexBuffer(geo.ib, "uint32"); rPass.drawIndexed(geo.count); };
         drawSolid(floorGeo, floorObj);
         drawSolid(basinGeo, basinObj);
-        for (const l of lanterns) {
-          drawSolid(lanternGeo, l.obj);
-          drawSolid(bambooGeo, l.postObj);
-        }
-        for (const s of shards) {
-          drawSolid(s.geo, s.obj);
-        }
+        for (const l of lanterns) { drawSolid(lanternGeo, l.obj); drawSolid(bambooGeo, l.postObj); }
+        for (const s of shards) drawSolid(s.geo, s.obj);
 
-        // Draw GPU-instanced bioluminescent moss & fireflies
         rPass.setPipeline(mossPipeline);
         rPass.setBindGroup(0, sceneBindGroupMoss);
         rPass.setVertexBuffer(0, mossVB);
@@ -1530,24 +1223,21 @@
         rPass.setIndexBuffer(mossIB, "uint16");
         rPass.drawIndexed(9, INSTANCE_COUNT);
 
-        // Draw translucent water basin surface
         rPass.setPipeline(waterPipeline);
-        rPass.setBindGroup(0, waterRenderBindGroups[simStep % 3]);
+        rPass.setBindGroup(0, waterBindGroup);
         rPass.setVertexBuffer(0, waterVB);
         rPass.setIndexBuffer(waterIB, "uint32");
-        rPass.drawIndexed(waterPlaneData.indexData.length);
+        rPass.drawIndexed(waterPlane.indexData.length);
 
         rPass.end();
         device.queue.submit([encoder.finish()]);
-
-        simStep++;
         requestAnimationFrame(frame);
       }
 
       requestAnimationFrame(frame);
     }
 
-    initGame();
+    initGame().catch(err => reportGpuError(err?.message || err));
   </script>
 </body>
 </html>
