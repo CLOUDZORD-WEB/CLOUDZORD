@@ -22,7 +22,6 @@
     }
     canvas:active { cursor: grabbing; }
 
-    /* Console Return Pill */
     .cloudzord-pill {
       position: fixed;
       top: 16px;
@@ -49,7 +48,6 @@
       transform: translateY(-1px);
     }
 
-    /* Cozy Minimal HUD */
     .hud-top-right {
       position: fixed;
       top: 16px;
@@ -103,7 +101,6 @@
     }
     .hud-btn:hover { background: rgba(245, 158, 11, 0.22); }
 
-    /* Optional companion card using ./assets/cat-spirit-sheet.png */
     .companion-card {
       position: fixed;
       left: 16px;
@@ -128,9 +125,8 @@
       object-fit: cover;
       background: rgba(255, 255, 255, 0.06);
     }
-    .companion-card.hidden { display: none; }
+    .hidden { display: none !important; }
 
-    /* Optional lantern decal preview in Photo Mode */
     .decal-badge {
       position: fixed;
       top: 66px;
@@ -151,7 +147,6 @@
       object-fit: cover;
       opacity: 0.92;
     }
-    .decal-badge.hidden { display: none; }
 
     .hud-bottom {
       position: fixed;
@@ -193,7 +188,6 @@
       border-radius: 8px;
       opacity: 0.9;
     }
-    .photo-watermark img.hidden { display: none; }
 
     body.photo-mode .hud-top-right,
     body.photo-mode .hud-bottom,
@@ -204,7 +198,6 @@
     }
     body.photo-mode .photo-watermark { display: flex; }
 
-    /* WebGPU Fallback */
     #fallback {
       display: none;
       position: fixed;
@@ -241,12 +234,12 @@
     <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen (F)">Fullscreen</button>
   </div>
 
-  <div class="decal-badge" id="decal-wrap" title="Lantern Washi Decal">
-    <img src="./assets/lantern-decal.png" alt="Lantern Decal" onerror="this.parentElement.classList.add('hidden')" />
+  <div class="decal-badge hidden" id="decal-wrap" title="Lantern Washi Decal">
+    <img id="decal-img" alt="Lantern Decal" />
   </div>
 
-  <div class="companion-card" id="companion-wrap">
-    <img src="./assets/cat-spirit-sheet.png" alt="Courtyard Cat" onerror="this.parentElement.classList.add('hidden')" />
+  <div class="companion-card hidden" id="companion-wrap">
+    <img id="companion-img" alt="Courtyard Cat" />
     <div>
       <div style="font-weight:600;color:#fef3c7;">Mochi &amp; Moss Spirits</div>
       <div style="opacity:0.75;">Watching the rain</div>
@@ -266,7 +259,7 @@
   </div>
 
   <div class="photo-watermark">
-    <img src="./assets/title-stamp.png" alt="Kintsugi Courtyard Stamp" onerror="this.classList.add('hidden')" />
+    <img id="stamp-img" class="hidden" alt="Kintsugi Courtyard Stamp" />
     <span>Kintsugi Courtyard • P / ESC to exit</span>
   </div>
 
@@ -292,9 +285,21 @@
       if (text) text.textContent = `GPU Error: ${String(msg).slice(0, 72)}`;
     }
 
-    // =========================================================================
-    // 1. PROCEDURAL WEB AUDIO ENGINE
-    // =========================================================================
+    // Probe optional assets over HTTP/HTTPS (skips noisy file:// 404s in standalone local tests)
+    function probeOptionalImage(url, imgEl, wrapEl) {
+      if (!imgEl || !location.protocol.startsWith("http")) return;
+      const probe = new Image();
+      probe.onload = () => {
+        imgEl.src = url;
+        imgEl.classList.remove("hidden");
+        if (wrapEl) wrapEl.classList.remove("hidden");
+      };
+      probe.src = url;
+    }
+    probeOptionalImage("./assets/lantern-decal.png", document.getElementById("decal-img"), document.getElementById("decal-wrap"));
+    probeOptionalImage("./assets/cat-spirit-sheet.png", document.getElementById("companion-img"), document.getElementById("companion-wrap"));
+    probeOptionalImage("./assets/title-stamp.png", document.getElementById("stamp-img"), null);
+
     class CozyAudioEngine {
       constructor() { this.ctx = null; this.started = false; }
       unlock() {
@@ -389,9 +394,6 @@
       }
     }
 
-    // =========================================================================
-    // 2. MATRIX MATH
-    // =========================================================================
     const Mat4 = {
       perspective(fovRad, aspect, near, far) {
         const f = 1.0 / Math.tan(fovRad / 2);
@@ -444,9 +446,6 @@
       }
     };
 
-    // =========================================================================
-    // 3. PROCEDURAL MESH GENERATORS
-    // =========================================================================
     function computeNormals(pos, idx) {
       const norm = new Float32Array(pos.length);
       for (let i = 0; i < idx.length; i += 3) {
@@ -594,9 +593,6 @@
       return { vertexData: interleaved, indexData: new Uint32Array(idx) };
     }
 
-    // =========================================================================
-    // 4. MAIN WEBGPU ENGINE
-    // =========================================================================
     async function initGame() {
       if (!navigator.gpu) {
         document.getElementById("fallback").style.display = "flex";
@@ -632,7 +628,6 @@
 
       const audio = new CozyAudioEngine();
 
-      // Driver-safe 2D shallow-water ripple field (uploaded as rgba8unorm)
       const W_RES = 96;
       let hPrev = new Float32Array(W_RES * W_RES);
       let hCurr = new Float32Array(W_RES * W_RES);
@@ -675,15 +670,9 @@
           }
         }
         const tmp = hPrev; hPrev = hCurr; hCurr = hNext; hNext = tmp;
-        device.queue.writeTexture(
-          { texture: waterTexture },
-          waterPixels,
-          { bytesPerRow: W_RES * 4 },
-          [W_RES, W_RES]
-        );
+        device.queue.writeTexture({ texture: waterTexture }, waterPixels, { bytesPerRow: W_RES * 4 }, [W_RES, W_RES]);
       }
 
-      // Shaders
       const solidShader = device.createShaderModule({
         code: `
           struct SceneUniforms {
@@ -857,7 +846,7 @@
           struct VSOut {
             @builtin(position) clipPos: vec4<f32>,
             @location(0) heightFrac: f32,
-            @location(1) meta: vec4<f32>,
+            @location(1) instMeta: vec4<f32>,
           };
           @vertex
           fn vs_moss(in: VSIn) -> VSOut {
@@ -876,18 +865,18 @@
             var out: VSOut;
             out.clipPos = scene.viewProj * vec4<f32>(worldPos + p, 1.0);
             out.heightFrac = clamp(in.localPos.y / 0.09, 0.0, 1.0);
-            out.meta = in.instMeta;
+            out.instMeta = in.instMeta;
             return out;
           }
           @fragment
           fn fs_moss(in: VSOut) -> @location(0) vec4<f32> {
-            if (in.meta.w > 0.5) {
-              let pulse = 0.55 + 0.45 * sin(scene.time * 3.4 + in.meta.z * 4.0);
+            if (in.instMeta.w > 0.5) {
+              let pulse = 0.55 + 0.45 * sin(scene.time * 3.4 + in.instMeta.z * 4.0);
               return vec4<f32>(vec3<f32>(0.85, 1.0, 0.42) * pulse * 1.35, 1.0);
             }
             let rootCol = vec3<f32>(0.05, 0.16, 0.11);
-            let tipCol = mix(vec3<f32>(0.14, 0.48, 0.30), vec3<f32>(0.22, 0.78, 0.62), fract(in.meta.z));
-            let glow = 0.75 + 0.25 * sin(scene.time * 1.5 + in.meta.z);
+            let tipCol = mix(vec3<f32>(0.14, 0.48, 0.30), vec3<f32>(0.22, 0.78, 0.62), fract(in.instMeta.z));
+            let glow = 0.75 + 0.25 * sin(scene.time * 1.5 + in.instMeta.z);
             return vec4<f32>(mix(rootCol, tipCol, in.heightFrac) * glow, 1.0);
           }
         `
@@ -1051,7 +1040,6 @@
       const mossInstBuf = device.createBuffer({ size: instData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       device.queue.writeBuffer(mossInstBuf, 0, instData);
 
-      // Controls & Fullscreen
       let camYaw = 0.68, camPitch = 0.64, camDist = 5.4;
       let dragging = false, dragMoved = false, lastX = 0, lastY = 0;
       const keys = new Set();
