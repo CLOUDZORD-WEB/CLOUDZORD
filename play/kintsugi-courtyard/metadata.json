@@ -1,0 +1,16 @@
+{
+  "slug": "kintsugi-courtyard",
+  "title": "Kintsugi Courtyard",
+  "genre": "Puzzle",
+  "engine": "WebGPU",
+  "targetFps": "120 FPS",
+  "tagline": "Restore shattered stoneware with liquid gold, ripple a rainy stone basin, and light paper lanterns in a tranquil twilight courtyard.",
+  "accentColor": "#f59e0b",
+  "secondaryColor": "#34d399",
+  "controls": [
+    { "key": "Left Click", "action": "Restore Shard / Ripple Water / Toggle Lantern" },
+    { "key": "Right Drag / WASD", "action": "Orbit Courtyard Camera" },
+    { "key": "SPACE", "action": "Pour Bamboo Ladle & Chime" },
+    { "key": "P / ESC", "action": "Photo Mode & Pause" }
+  ]
+}
